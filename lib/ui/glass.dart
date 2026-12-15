@@ -5,10 +5,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'glass_android.dart';
+
 /// On iOS these widgets embed native SwiftUI views that use Apple's Liquid
-/// Glass (see ios/Runner/AppDelegate.swift). On Android they use the matching
-/// Material 3 widgets.
+/// Glass (see ios/Runner/AppDelegate.swift).
 bool get useNativeGlass => Platform.isIOS;
+
+/// On Android the same widgets draw the glass themselves in Flutter (see
+/// glass_android.dart), so both phones get the same look.
+bool get useFlutterGlass => Platform.isAndroid;
 
 class GlassTabItem {
   const GlassTabItem({
@@ -65,6 +70,13 @@ class _GlassTabBarState extends State<GlassTabBar> {
 
   @override
   Widget build(BuildContext context) {
+    if (useFlutterGlass) {
+      return GlassTabBarView(
+        items: widget.items,
+        selected: widget.selected,
+        onSelected: widget.onSelected,
+      );
+    }
     if (!useNativeGlass) {
       return NavigationBar(
         selectedIndex: widget.selected,
@@ -165,6 +177,16 @@ class _GlassButtonState extends State<GlassButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (useFlutterGlass) {
+      return GlassButtonView(
+        label: widget.label,
+        icon: widget.icon,
+        tint: widget.tint,
+        round: widget.round,
+        size: widget.size,
+        onTap: widget.onTap,
+      );
+    }
     if (!useNativeGlass) {
       final color = _materialColor(Theme.of(context).colorScheme);
       if (widget.round) {
