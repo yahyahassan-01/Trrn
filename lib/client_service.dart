@@ -55,9 +55,9 @@ class ClientService extends ChangeNotifier {
   String ussdPending = '';
 
   static const _permissionLabels = {
-    'android.permission.RECORD_AUDIO': 'المايكروفون',
-    'android.permission.READ_CONTACTS': 'جهات الاتصال',
-    'android.permission.POST_NOTIFICATIONS': 'الإشعارات',
+    'android.permission.RECORD_AUDIO': 'Microphone',
+    'android.permission.READ_CONTACTS': 'Contacts',
+    'android.permission.POST_NOTIFICATIONS': 'Notifications',
   };
 
   /// Bluetooth LE wake channel (iPhone): keeps a link to the SIM phone that
@@ -275,7 +275,7 @@ class ClientService extends ChangeNotifier {
     try {
       final raw = await _android.invokeListMethod<String>('missingPermissions');
       if (raw == null) return;
-      final hadMissingContacts = missingPermissions.contains('جهات الاتصال');
+      final hadMissingContacts = missingPermissions.contains('Contacts');
       final next = [for (final p in raw) _permissionLabels[p] ?? p];
       final nowHasContacts = !raw.contains('android.permission.READ_CONTACTS');
       if (!listEquals(missingPermissions, next)) {
@@ -307,11 +307,13 @@ class ClientService extends ChangeNotifier {
 
   void _syncAndroidService() {
     if (!Platform.isAndroid || !paired) return;
-    _android.invokeMethod('updateService', {
-      'connected': state == LinkState.connected,
-      'host': hostName,
-      'inCall': call != CallState.idle,
-    }).catchError((_) {});
+    _android
+        .invokeMethod('updateService', {
+          'connected': state == LinkState.connected,
+          'host': hostName,
+          'inCall': call != CallState.idle,
+        })
+        .catchError((_) {});
   }
 
   Future<void> stopBackground() async {
@@ -659,7 +661,7 @@ class ClientService extends ChangeNotifier {
       case TrrnProtocol.result:
         if (msg['ok'] != true) {
           lastError =
-              'الأمر ${msg['cmd']} ما اشتغلش (${msg['error'] ?? 'غير معروف'})';
+              'Command ${msg['cmd']} failed (${msg['error'] ?? 'unknown'})';
         }
     }
     notifyListeners();
@@ -708,7 +710,9 @@ class ClientService extends ChangeNotifier {
                 'sim': simBadge(callSubId),
               })
               .catchError((_) {});
-          _android.invokeMethod('setCallWindowFlags', {'on': true}).catchError((_) {});
+          _android
+              .invokeMethod('setCallWindowFlags', {'on': true})
+              .catchError((_) {});
           _android.invokeMethod('callNetLock', {'on': true}).catchError((_) {});
         }
       }
@@ -722,7 +726,9 @@ class ClientService extends ChangeNotifier {
         callStarted = DateTime.now();
         _callKit.active();
       }
-      if (!CallKit.enabled && Platform.isAndroid && before != CallState.active) {
+      if (!CallKit.enabled &&
+          Platform.isAndroid &&
+          before != CallState.active) {
         _android
             .invokeMethod('activeCall', {
               'number': callNumber,
@@ -730,7 +736,9 @@ class ClientService extends ChangeNotifier {
               'sim': simBadge(callSubId),
             })
             .catchError((_) {});
-        _android.invokeMethod('setCallWindowFlags', {'on': true}).catchError((_) {});
+        _android
+            .invokeMethod('setCallWindowFlags', {'on': true})
+            .catchError((_) {});
         _android.invokeMethod('callNetLock', {'on': true}).catchError((_) {});
       }
     } else {
@@ -748,8 +756,12 @@ class ClientService extends ChangeNotifier {
         _callKit.ended();
         if (!CallKit.enabled && Platform.isAndroid) {
           _android.invokeMethod('endCall').catchError((_) {});
-          _android.invokeMethod('setCallWindowFlags', {'on': false}).catchError((_) {});
-          _android.invokeMethod('callNetLock', {'on': false}).catchError((_) {});
+          _android
+              .invokeMethod('setCallWindowFlags', {'on': false})
+              .catchError((_) {});
+          _android
+              .invokeMethod('callNetLock', {'on': false})
+              .catchError((_) {});
         }
       }
     }
@@ -911,7 +923,7 @@ class ClientService extends ChangeNotifier {
   String nameForCall(CallEntry c) {
     final name = contacts.nameFor(c.number);
     if (name != c.number || c.name.isEmpty) {
-      return name.isEmpty ? 'رقم مجهول' : name;
+      return name.isEmpty ? 'Unknown' : name;
     }
     return c.name;
   }
@@ -1098,7 +1110,7 @@ class ClientService extends ChangeNotifier {
     // Never leave a message "sending" forever (link dropped, no reply).
     Timer(const Duration(seconds: 60), () {
       if (messages.pending(ref)?.status == 'sending') {
-        messages.setStatus(ref, 'failed', error: 'ما وصلش رد من تليفون الخط');
+        messages.setStatus(ref, 'failed', error: 'No reply from the SIM phone');
         notifyListeners();
       }
     });
