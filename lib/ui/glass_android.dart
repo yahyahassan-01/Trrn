@@ -313,11 +313,11 @@ class GlassTabBarView extends StatelessWidget {
     final bubbleAt = selected >= 0 && selected < inBar ? selected : -1;
 
     final bubble = AnimatedOpacity(
-      duration: const Duration(milliseconds: 180),
+      duration: const Duration(milliseconds: 120),
       opacity: bubbleAt >= 0 ? 1 : 0,
       child: AnimatedAlign(
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOut,
         alignment: AlignmentDirectional(
           inBar <= 1 || bubbleAt < 0 ? 0 : (bubbleAt / (inBar - 1)) * 2 - 1,
           0,
@@ -536,3 +536,18 @@ class GlassButtonView extends StatelessWidget {
     );
   }
 }
+
+/// The big serif heading the reference layout uses ("Phone", "Contacts").
+Widget bigTitle(BuildContext context, String text) => Padding(
+  padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+  child: Text(
+    text,
+    style: TextStyle(
+      fontFamily: 'serif',
+      fontSize: 34,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.5,
+      color: Theme.of(context).colorScheme.onSurface,
+    ),
+  ),
+);
