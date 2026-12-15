@@ -58,11 +58,11 @@ class BoardUpdater extends ChangeNotifier {
     if (busy) return;
     final address = board.address;
     if (!board.cableUp && (address == null || !board.found)) {
-      _set('failed', 'مش لاقي البوردة على الشبكة.');
+      _set('failed', 'Cannot find the board on the network.');
       return;
     }
     if (board.audioRate != 0) {
-      _set('failed', 'فيه مكالمة شغالة على البوردة، حدّثها بعد ما تخلص.');
+      _set('failed', 'A call is running on the board; update after it ends.');
       return;
     }
     await loadVersion();
@@ -70,7 +70,7 @@ class BoardUpdater extends ChangeNotifier {
         .buffer
         .asUint8List();
     final hash = sha256.convert(image).toString();
-    _set('sending', 'ببعت النسخة $bundledVersion للبوردة...', 0);
+    _set('sending', 'Sending $bundledVersion to the board…', 0);
     if (board.cableUp) {
       final ok = await _overCable(board, image, sha256.convert(image).bytes);
       if (ok) {
@@ -80,7 +80,7 @@ class BoardUpdater extends ChangeNotifier {
       // If the board is also reachable on Wi-Fi (e.g. 1.9.3 USB task panic),
       // wait briefly for it to come back and fall back to Wi-Fi TCP OTA.
       if (address == null) return;
-      _set('sending', 'تحديث الكابل فشل، بحاول بالواي فاي...', 0);
+      _set('sending', 'Cable update failed, trying Wi-Fi…', 0);
       await Future<void>.delayed(const Duration(seconds: 4));
     }
 
@@ -94,9 +94,9 @@ class BoardUpdater extends ChangeNotifier {
     } on SocketException {
       _set(
         'failed',
-        'النسخة اللي على البوردة دلوقتي (${board.firmware.isEmpty ? 'قديمة' : board.firmware}) '
-            'لسه ما بتعرفش تتحدث من التليفون. محتاجة تتحدث مرة واحدة بالكابل من الكمبيوتر، '
-            'وبعدها كل التحديثات من هنا.',
+        'The version on the board now (${board.firmware.isEmpty ? 'old' : board.firmware}) '
+            "cannot update from the phone yet. It needs one update over a cable from a computer, "
+            'and after that every update can happen here.',
       );
       return;
     }
@@ -120,7 +120,7 @@ class BoardUpdater extends ChangeNotifier {
     try {
       socket.setOption(SocketOption.tcpNoDelay, true);
       board.command('COEX:WIFI');
-      _set('sending', 'البوردة بتجهّز مساحة التحديث (ثواني)...', 0);
+      _set('sending', 'The board is preparing the update slot (seconds)…', 0);
       socket.write('TRRN-OTA ${image.length} $hash\n');
       // Firmware <= 1.9.3 erases the full OTA slot synchronously before
       // sending READY, which can take 12-25s over Wi-Fi.
@@ -129,12 +129,12 @@ class BoardUpdater extends ChangeNotifier {
         _set(
           'failed',
           ready == null
-              ? 'البوردة اتأخرت في تجهيز مساحة التحديث. جرّب تاني أو وصّلها بكابل OTG.'
+              ? 'The board took too long to prepare the update slot. Try again or connect it over OTG.'
               : _why(ready),
         );
         return;
       }
-      _set('sending', 'ببعت النسخة $bundledVersion للبوردة...', 0);
+      _set('sending', 'Sending $bundledVersion to the board…', 0);
       // Send in 4 KB chunks matching bridge_ota.c while reading progress lines.
       final sending = () async {
         const chunk = 4096;
@@ -157,7 +157,7 @@ class BoardUpdater extends ChangeNotifier {
           final done = int.tryParse(line.substring(9)) ?? 0;
           _set(
             'sending',
-            'ببعت النسخة $bundledVersion للبوردة...',
+            'Sending $bundledVersion to the board…',
             done / image.length,
           );
           continue;
@@ -170,7 +170,7 @@ class BoardUpdater extends ChangeNotifier {
         _set(
           'failed',
           last == null
-              ? 'الاتصال بالبوردة اتقطع أثناء الإرسال (${(progress * 100).round()}٪). جرّب تاني.'
+              ? 'The board connection dropped while sending (${(progress * 100).round()}%). Try again.'
               : _why(last),
         );
         return;
@@ -219,7 +219,9 @@ class BoardUpdater extends ChangeNotifier {
       // The board erases the whole update slot first (several seconds on
       // firmware 1.9.0), so wait long enough for "ready".
       var e = await next(const Duration(seconds: 40));
-      debugPrint('[TrrnUpdate] cable: begin -> ${e?['state']} ${e?['detail'] ?? ''}');
+      debugPrint(
+        '[TrrnUpdate] cable: begin -> ${e?['state']} ${e?['detail'] ?? ''}',
+      );
       if (e?['state'] != 'ready') {
         _set('failed', _why(e == null ? null : 'ERR ${e['detail']}'));
         return false;
@@ -248,7 +250,7 @@ class BoardUpdater extends ChangeNotifier {
           tries = 0;
           _set(
             'sending',
-            'ببعت النسخة $bundledVersion للبوردة بالكابل...',
+            'Sending $bundledVersion to the board over cable…',
             off / image.length,
           );
         } else if (++tries > 8) {
@@ -260,7 +262,9 @@ class BoardUpdater extends ChangeNotifier {
       board.sendPacket(Uint8List.fromList([0x55, 0x46]));
       // The board checks the whole image before switching to it.
       e = await next(const Duration(seconds: 30));
-      debugPrint('[TrrnUpdate] cable: finish -> ${e?['state']} ${e?['detail'] ?? ''}');
+      debugPrint(
+        '[TrrnUpdate] cable: finish -> ${e?['state']} ${e?['detail'] ?? ''}',
+      );
       if (e?['state'] != 'ok') {
         _set('failed', _why(e == null ? null : 'ERR ${e['detail']}'));
         return false;
@@ -275,36 +279,35 @@ class BoardUpdater extends ChangeNotifier {
 
   Future<void> _waitForVersion(BoardLink board) async {
     // The board restarts into the new version; wait for its status.
-    _set('restarting', 'البوردة بتعمل ريستارت على النسخة الجديدة...', 1);
+    _set('restarting', 'The board is restarting onto the new version…', 1);
     board.firmware = '';
     final deadline = DateTime.now().add(const Duration(seconds: 60));
     while (DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(seconds: 2));
       board.command('STATUS');
       if (board.firmware == bundledVersion) {
-        _set('done', 'تمام، البوردة شغالة دلوقتي بنسخة $bundledVersion.');
+        _set('done', 'Done, the board now runs $bundledVersion.');
         return;
       }
       if (board.firmware.isNotEmpty) {
         _set(
           'failed',
-          'البوردة رجعت بنسخة ${board.firmware}: النسخة الجديدة ما اشتغلتش فرجعت للقديمة.',
+          'The board came back on ${board.firmware}: the new version did not start so it rolled back.',
         );
         return;
       }
     }
     _set(
       'failed',
-      'البوردة ما رجعتش على الشبكة خلال دقيقة. استنى شوية أو اعملها ريستارت.',
+      'The board did not come back on the network within a minute. Wait a bit or restart it.',
     );
   }
 
   static String _why(String? reply) => switch (reply) {
-    null => 'الاتصال بالبوردة اتقطع في النص. جرّب تاني.',
+    null => 'The board connection dropped midway. Try again.',
     final r when r.contains('busy') =>
-      'فيه مكالمة شغالة على البوردة، حدّثها بعد ما تخلص.',
-    final r when r.contains('checksum') =>
-      'الملف وصل ناقص أو بايظ، والبوردة رفضته. جرّب تاني.',
-    final r => 'البوردة رفضت التحديث: ${r.replaceFirst('ERR ', '')}',
+      'A call is running on the board; update after it ends.',
+    final r when r.contains('checksum') => 'The file arrived incomplete or corrupt and the board refused it. Try again.',
+    final r => 'The board refused the update: ${r.replaceFirst('ERR ', '')}',
   };
 }
