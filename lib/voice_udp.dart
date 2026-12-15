@@ -57,10 +57,9 @@ class VoiceCipher {
     }
     if (diff != 0) return null;
     final direction = packet[1];
-    final seq = packet.buffer.asByteData(packet.offsetInBytes).getUint32(
-      2,
-      Endian.little,
-    );
+    final seq = packet.buffer
+        .asByteData(packet.offsetInBytes)
+        .getUint32(2, Endian.little);
     final n = body - _header;
     final ks = _keystream(direction, seq, n);
     final payload = Uint8List(n);
