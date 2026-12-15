@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../client_service.dart';
 import '../sims.dart';
 import 'glass.dart';
+import 'glass_android.dart';
 
 /// Asks which SIM to use, like iOS asks on a dual-SIM iPhone. Returns the
 /// subscription id, or null when cancelled.
@@ -31,20 +32,29 @@ Future<int?> pickSim(BuildContext context, List<Sim> sims, String title) {
   }
   return showModalBottomSheet<int>(
     context: context,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
     builder: (context) => Directionality(
       textDirection: TextDirection.rtl,
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(title: Text(title)),
-            for (final sim in sims)
-              ListTile(
-                leading: CircleAvatar(child: Text(sim.badge)),
-                title: Text(sim.label),
-                onTap: () => Navigator.pop(context, sim.subId),
-              ),
-          ],
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: GlassSurface(
+          radius: 28,
+          padding: EdgeInsets.zero,
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(title: Text(title)),
+                for (final sim in sims)
+                  ListTile(
+                    leading: CircleAvatar(child: Text(sim.badge)),
+                    title: Text(sim.label),
+                    onTap: () => Navigator.pop(context, sim.subId),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     ),
@@ -71,11 +81,20 @@ Future<void> showSimSettings(BuildContext context, ClientService client) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
     builder: (context) => Directionality(
       textDirection: TextDirection.rtl,
-      child: ListenableBuilder(
-        listenable: client,
-        builder: (context, _) => _MaterialSimSettings(client: client),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: GlassSurface(
+          radius: 28,
+          padding: EdgeInsets.zero,
+          child: ListenableBuilder(
+            listenable: client,
+            builder: (context, _) => _MaterialSimSettings(client: client),
+          ),
+        ),
       ),
     ),
   );
