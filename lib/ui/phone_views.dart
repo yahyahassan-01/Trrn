@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../protocol.dart';
 import '../recents.dart';
 import 'glass.dart';
+import 'glass_android.dart';
 
 /// Closes the keyboard of a native text field (the contacts search), which
 /// Flutter's own focus handling does not reach.
@@ -151,19 +152,18 @@ class _PhoneKeypadState extends State<PhoneKeypad> {
                   for (final (digit, letters) in _keys.skip(row * 3).take(3))
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: SizedBox.square(
-                        dimension: 76,
-                        child: FilledButton.tonal(
-                          style: FilledButton.styleFrom(
-                            shape: const CircleBorder(),
-                            padding: EdgeInsets.zero,
-                          ),
-                          onPressed: () => setState(() => _number += digit),
-                          onLongPress: digit == '0'
-                              ? () => setState(() => _number += '+')
-                              : null,
+                      child: GlassSurface(
+                        radius: 38,
+                        padding: EdgeInsets.zero,
+                        blur: 18,
+                        onTap: () => setState(() => _number += digit),
+                        onLongPress: digit == '0'
+                            ? () => setState(() => _number += '+')
+                            : null,
+                        child: SizedBox.square(
+                          dimension: 76,
                           child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(digit, style: text.headlineMedium),
                               if (letters.isNotEmpty)
@@ -184,19 +184,24 @@ class _PhoneKeypadState extends State<PhoneKeypad> {
                 const SizedBox(width: 100),
                 SizedBox.square(
                   dimension: 76,
-                  child: FloatingActionButton(
-                    heroTag: 'keypad-call',
-                    shape: const CircleBorder(),
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    onPressed: !widget.enabled
+                  child: GlassSurface(
+                    radius: 38,
+                    tint: Colors.green,
+                    padding: EdgeInsets.zero,
+                    blur: 18,
+                    onTap: !widget.enabled
                         ? null
                         : _number.isNotEmpty
                         ? () => widget.onDial(_number)
                         : widget.redial.isNotEmpty
                         ? () => setState(() => _number = widget.redial)
                         : null,
-                    child: const Icon(Icons.call, size: 32),
+                    child: const SizedBox.square(
+                      dimension: 76,
+                      child: Center(
+                        child: Icon(Icons.call, size: 32, color: Colors.white),
+                      ),
+                    ),
                   ),
                 ),
                 SizedBox(
@@ -348,7 +353,8 @@ class _ContactsListState extends State<ContactsList> {
                             ),
                           ),
                         Builder(
-                          builder: (tile) => ListTile(
+                          builder: (tile) => GlassTile(
+                            margin: const EdgeInsets.symmetric(vertical: 3),
                             leading: CircleAvatar(child: Text(letter)),
                             title: Text(c.name),
                             onTap: () => _pick(tile, c),
@@ -367,8 +373,7 @@ class _ContactsListState extends State<ContactsList> {
   /// ([tile] is its context): below it, or above it near the bottom.
   Future<void> _pick(BuildContext tile, Contact c) async {
     final row = tile.findRenderObject()! as RenderBox;
-    final overlay =
-        Overlay.of(tile).context.findRenderObject()! as RenderBox;
+    final overlay = Overlay.of(tile).context.findRenderObject()! as RenderBox;
     final rect = Rect.fromPoints(
       row.localToGlobal(Offset.zero, ancestor: overlay),
       row.localToGlobal(row.size.bottomRight(Offset.zero), ancestor: overlay),
@@ -572,7 +577,8 @@ class _RecentsListState extends State<RecentsList> {
                         child: const Icon(Icons.delete, color: Colors.white),
                       ),
                       onDismissed: (_) => widget.onHide(g.ids),
-                      child: ListTile(
+                      child: GlassTile(
+                        margin: const EdgeInsets.symmetric(vertical: 3),
                         leading: Icon(_icon(g.latest.type)),
                         title: Text(
                           g.count > 1 ? '${r.name} (${g.count})' : r.name,
@@ -584,7 +590,6 @@ class _RecentsListState extends State<RecentsList> {
                               : 'الخط ${r.sim} · ${r.subtitle}',
                         ),
                         trailing: Text(_relative(g.latest.time)),
-                        enabled: true,
                         onTap: widget.enabled
                             ? () => widget.onDial(g.number)
                             : null,
