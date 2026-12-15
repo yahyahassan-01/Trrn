@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -72,6 +73,39 @@ class _ClientScreenState extends State<ClientScreen>
 
   Object? _rowsContacts;
   Object? _rowsSims;
+
+  /// The home-screen widget shows the same numbers as the tab bar, so push
+  /// them over to the Android side whenever they change.
+  static const _widgetChannel = MethodChannel('trrn/widget');
+  int _widgetUnread = -1;
+  int _widgetMissed = -1;
+  bool? _widgetConnected;
+
+  void _pushWidget() {
+    if (!Platform.isAndroid) return;
+    final unread = _client.messages.unreadCount;
+    final missed = _client.recents.unseenMissed;
+    final connected = _client.state == LinkState.connected;
+    if (unread == _widgetUnread &&
+        missed == _widgetMissed &&
+        connected == _widgetConnected) {
+      return;
+    }
+    _widgetUnread = unread;
+    _widgetMissed = missed;
+    _widgetConnected = connected;
+    unawaited(
+      _widgetChannel
+          .invokeMethod<void>('update', {
+            'status': connected
+                ? 'متوصل · ${_client.hostName}'
+                : 'بيحاول يتوصل...',
+            'unread': unread,
+            'missed': missed,
+          })
+          .catchError((Object _) {}),
+    );
+  }
 
   /// Lets the user choose how call audio travels (set on the SIM phone).
   Future<void> _pickAudioMethod() async {
@@ -146,6 +180,8 @@ class _ClientScreenState extends State<ClientScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _client.appInForeground = true;
+    _client.addListener(_pushWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _pushWidget());
     // Demo limitation: iOS suspends the app in the background, so keep it open.
     if (Platform.isIOS) WakelockPlus.enable();
     _client.onOpenMessages = _handleOpenMessages;
@@ -188,6 +224,7 @@ class _ClientScreenState extends State<ClientScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _client.removeListener(_pushWidget);
     _client.onOpenMessages = null;
     _client.onUssdResult = null;
     if (Platform.isIOS) WakelockPlus.disable();
