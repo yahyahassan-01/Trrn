@@ -121,108 +121,129 @@ class _PhoneKeypadState extends State<PhoneKeypad> {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Spacer(),
-          SizedBox(
-            height: 56,
-            child: FittedBox(
-              child: Text(
-                _number.isEmpty ? ' ' : _number,
-                style: text.displaySmall,
-              ),
-            ),
-          ),
-          // The redialed number's name, like the iPhone keypad.
-          SizedBox(
-            height: 24,
-            child: Text(
-              _redialName,
-              style: text.titleMedium,
-              textDirection: TextDirection.rtl,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const Spacer(),
-          for (var row = 0; row < 4; row++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+          bigTitle(context, 'Phone'),
+          Expanded(
+            child: GlassSurface(
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              radius: 34,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
                 children: [
-                  for (final (digit, letters) in _keys.skip(row * 3).take(3))
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: GlassSurface(
-                        radius: 38,
-                        padding: EdgeInsets.zero,
-                        blur: 18,
-                        onTap: () => setState(() => _number += digit),
-                        onLongPress: digit == '0'
-                            ? () => setState(() => _number += '+')
-                            : null,
-                        child: SizedBox.square(
-                          dimension: 76,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(digit, style: text.headlineMedium),
-                              if (letters.isNotEmpty)
-                                Text(letters, style: text.labelSmall),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const SizedBox(width: 100),
-                SizedBox.square(
-                  dimension: 76,
-                  child: GlassSurface(
-                    radius: 38,
-                    tint: Colors.green,
-                    padding: EdgeInsets.zero,
-                    blur: 18,
-                    onTap: !widget.enabled
-                        ? null
-                        : _number.isNotEmpty
-                        ? () => widget.onDial(_number)
-                        : widget.redial.isNotEmpty
-                        ? () => setState(() => _number = widget.redial)
-                        : null,
-                    child: const SizedBox.square(
-                      dimension: 76,
-                      child: Center(
-                        child: Icon(Icons.call, size: 32, color: Colors.white),
+                  const Spacer(),
+                  SizedBox(
+                    height: 56,
+                    child: FittedBox(
+                      child: Text(
+                        _number.isEmpty ? ' ' : _number,
+                        style: text.displaySmall,
                       ),
                     ),
                   ),
-                ),
-                SizedBox(
-                  width: 100,
-                  child: _number.isEmpty
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.backspace_outlined),
-                          onPressed: () => setState(
-                            () => _number = _number.substring(
-                              0,
-                              _number.length - 1,
+                  // The redialed number's name, like the iPhone keypad.
+                  SizedBox(
+                    height: 24,
+                    child: Text(
+                      _redialName,
+                      style: text.titleMedium,
+                      textDirection: TextDirection.rtl,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const Spacer(),
+                  for (var row = 0; row < 4; row++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (final (digit, letters)
+                              in _keys.skip(row * 3).take(3))
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: GlassSurface(
+                                radius: 38,
+                                padding: EdgeInsets.zero,
+                                blur: 18,
+                                onTap: () => setState(() => _number += digit),
+                                onLongPress: digit == '0'
+                                    ? () => setState(() => _number += '+')
+                                    : null,
+                                child: SizedBox.square(
+                                  dimension: 76,
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(digit, style: text.headlineMedium),
+                                      if (letters.isNotEmpty)
+                                        Text(letters, style: text.labelSmall),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(width: 100),
+                        SizedBox.square(
+                          dimension: 76,
+                          child: GlassSurface(
+                            radius: 38,
+                            tint: Colors.green,
+                            padding: EdgeInsets.zero,
+                            blur: 18,
+                            onTap: !widget.enabled
+                                ? null
+                                : _number.isNotEmpty
+                                ? () => widget.onDial(_number)
+                                : widget.redial.isNotEmpty
+                                ? () => setState(() => _number = widget.redial)
+                                : null,
+                            child: const SizedBox.square(
+                              dimension: 76,
+                              child: Center(
+                                child: Icon(
+                                  Icons.call,
+                                  size: 32,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
                           ),
-                          onLongPress: () => setState(() => _number = ''),
                         ),
-                ),
-              ],
+                        SizedBox(
+                          width: 100,
+                          child: _number.isEmpty
+                              ? null
+                              : IconButton(
+                                  icon: const Icon(Icons.backspace_outlined),
+                                  onPressed: () => setState(
+                                    () => _number = _number.substring(
+                                      0,
+                                      _number.length - 1,
+                                    ),
+                                  ),
+                                  onLongPress: () =>
+                                      setState(() => _number = ''),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                ],
+              ),
             ),
           ),
-          const Spacer(),
         ],
       ),
     );
@@ -319,18 +340,20 @@ class _ContactsListState extends State<ContactsList> {
               )
               .toList();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        bigTitle(context, 'Contacts'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: SearchBar(
-            hintText: 'بحث',
+            hintText: 'Search',
             leading: const Icon(Icons.search),
             onChanged: (v) => setState(() => _query = v),
           ),
         ),
         Expanded(
           child: shown.isEmpty
-              ? const Center(child: Text('مفيش أسماء لسه'))
+              ? const Center(child: Text('No contacts yet'))
               : ListView.builder(
                   padding: EdgeInsets.only(bottom: _inset + 16),
                   itemCount: shown.length,
@@ -532,7 +555,7 @@ class _RecentsListState extends State<RecentsList> {
     final days = today.difference(day).inDays;
     String two(int n) => n.toString().padLeft(2, '0');
     if (days == 0) return '${two(t.hour)}:${two(t.minute)}';
-    if (days == 1) return 'امبارح';
+    if (days == 1) return 'Yesterday';
     return '${t.day}/${t.month}/${t.year}';
   }
 
@@ -542,13 +565,15 @@ class _RecentsListState extends State<RecentsList> {
         : widget.rows;
     final error = Theme.of(context).colorScheme.error;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        bigTitle(context, 'Phone'),
         Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: SegmentedButton<bool>(
             segments: const [
-              ButtonSegment(value: false, label: Text('الكل')),
-              ButtonSegment(value: true, label: Text('الفايتة')),
+              ButtonSegment(value: false, label: Text('All')),
+              ButtonSegment(value: true, label: Text('Missed')),
             ],
             selected: {_missedOnly},
             onSelectionChanged: (v) => setState(() => _missedOnly = v.first),
@@ -557,9 +582,7 @@ class _RecentsListState extends State<RecentsList> {
         Expanded(
           child: rows.isEmpty
               ? Center(
-                  child: Text(
-                    _missedOnly ? 'مفيش مكالمات فايتة' : 'مفيش مكالمات لسه',
-                  ),
+                  child: Text(_missedOnly ? 'No missed calls' : 'No calls yet'),
                 )
               : ListView.builder(
                   padding: EdgeInsets.only(bottom: _inset + 16),
@@ -587,7 +610,7 @@ class _RecentsListState extends State<RecentsList> {
                         subtitle: Text(
                           r.sim.isEmpty
                               ? r.subtitle
-                              : 'الخط ${r.sim} · ${r.subtitle}',
+                              : 'Line ${r.sim} · ${r.subtitle}',
                         ),
                         trailing: Text(_relative(g.latest.time)),
                         onTap: widget.enabled
