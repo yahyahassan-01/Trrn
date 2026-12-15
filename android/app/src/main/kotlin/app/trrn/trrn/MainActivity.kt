@@ -8,6 +8,7 @@ import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
+import io.flutter.plugin.common.MethodChannel
 
 /**
  * Only shows the UI. The Flutter engine (and the host/client link running in it)
@@ -30,6 +31,26 @@ class MainActivity : FlutterActivity() {
         FlutterEngineCache.getInstance().get(TrrnApplication.ENGINE_ID)
 
     override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    /** Flutter pushes the home-screen widget's numbers over "trrn/widget". */
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "trrn/widget")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "update") {
+                    val args = call.arguments as? Map<*, *>
+                    TrrnWidget.update(
+                        applicationContext,
+                        args?.get("status") as? String ?: "",
+                        (args?.get("unread") as? Number)?.toInt() ?: 0,
+                        (args?.get("missed") as? Number)?.toInt() ?: 0,
+                    )
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
