@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -242,7 +243,7 @@ class CallAudioBridge(private val context: Context, messenger: BinaryMessenger) 
             .daemon(false)
             .processNameSuffix("audio")
             .debuggable(false)
-            .version(1)
+            .version(2)
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                 if (binder == null || !binder.pingBinder()) return
@@ -267,29 +268,98 @@ class CallAudioBridge(private val context: Context, messenger: BinaryMessenger) 
      * that needs Shizuku or root), so TrrnInCallService gets the calls.
      */
     private fun enableCompanion(method: String, done: (Boolean) -> Unit) {
-        if (TrrnInCallService.bound) return done(true)
-        if (context.checkSelfPermission("android.permission.MANAGE_ONGOING_CALLS") == PackageManager.PERMISSION_GRANTED) {
+        if (TrrnInCallService.bound) {
+            logLine("Call control: already bound")
             return done(true)
         }
-        // Telecom binds an in-call service that shows no UI when its app holds
-        // the MANAGE_ONGOING_CALLS app-op; shell (Shizuku) and root may grant it.
-        val command = arrayOf(
-            "sh", "-c",
-            "appops set ${context.packageName} MANAGE_ONGOING_CALLS allow && " +
-                "cmd telecom add-or-remove-call-companion-app ${context.packageName} 1",
+        logLine(
+            "Call control: Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), " +
+                "registering over $method"
         )
-        when (method) {
-            "root" -> {
-                val ok = try {
-                    Runtime.getRuntime().exec(arrayOf("su", "-c", command[2])).waitFor() == 0
-                } catch (e: Exception) {
-                    false
-                }
-                done(ok)
+        // Two separate commands. The app-op is best effort: older Androids do
+        // not know MANAGE_ONGOING_CALLS at all, and a rejected name there must
+        // not stop the Telecom registration that actually matters.
+        val appOp = "appops set ${context.packageName} MANAGE_ONGOING_CALLS allow"
+        val telecom = "cmd telecom add-or-remove-call-companion-app ${context.packageName} 1"
+        shellFor(method, appOp) { code, output ->
+            logLine("Call control: app-op exit $code${detail(output)}")
+            shellFor(method, telecom) { tcode, toutput ->
+                logLine("Call control: telecom exit $tcode${detail(toutput)}")
+                done(tcode == 0)
             }
-            "shizuku" -> runShizuku(command, done)
-            else -> done(false)
         }
+    }
+
+    /** " — output", or nothing when the command said nothing. */
+    private fun detail(output: String): String {
+        val trimmed = output.trim().replace("\n", " ")
+        return if (trimmed.isEmpty()) "" else " — $trimmed"
+    }
+
+    /** Shows a line in the app's log card and in logcat. */
+    private fun logLine(line: String) {
+        Log.i(TAG, line)
+        main.post { audioChannel.invokeMethod("log", line) }
+    }
+
+    /** Runs one command as the privileged user, reporting its exit code and output. */
+    private fun shellFor(method: String, command: String, done: (Int, String) -> Unit) {
+        when (method) {
+            "root" ->
+                Thread(
+                    {
+                        var code = -1
+                        var out = ""
+                        try {
+                            val process =
+                                Runtime.getRuntime().exec(arrayOf("su", "-c", command))
+                            out =
+                                process.inputStream.bufferedReader().readText() +
+                                    process.errorStream.bufferedReader().readText()
+                            code = process.waitFor()
+                        } catch (e: Exception) {
+                            out = "${e.message}"
+                        }
+                        main.post { done(code, out) }
+                    },
+                    "trrn-shell",
+                ).start()
+            "shizuku" -> runShizukuOutput(arrayOf("sh", "-c", command), done)
+            else -> done(-1, "unsupported method")
+        }
+    }
+
+    /** Runs a command through Shizuku and returns its exit code and output. */
+    private fun runShizukuOutput(command: Array<String>, done: (Int, String) -> Unit) {
+        if (shizukuState() != "ready") return done(-1, "Shizuku is not ready")
+        val args = Shizuku.UserServiceArgs(ComponentName(context, CallAudioHelperService::class.java))
+            .daemon(false)
+            .processNameSuffix("audio")
+            .debuggable(false)
+            .version(2)
+        val connection = object : ServiceConnection {
+            private var handled = false
+
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                if (handled) return
+                handled = true
+                var code = -1
+                var out = ""
+                try {
+                    val raw = ICallAudioHelper.Stub.asInterface(binder).runForOutput(command)
+                    val newline = raw.indexOf('\n')
+                    code = raw.substring(0, if (newline < 0) raw.length else newline).toIntOrNull() ?: -1
+                    out = if (newline < 0) "" else raw.substring(newline + 1)
+                } catch (e: Exception) {
+                    out = "${e.message}"
+                }
+                Log.i(TAG, "shell command ${command.last().take(60)}: $code")
+                main.post { done(code, out) }
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {}
+        }
+        Shizuku.bindUserService(args, connection)
     }
 
     /** Runs a shell command once through Shizuku; done(true) when it exited 0. */
@@ -299,7 +369,7 @@ class CallAudioBridge(private val context: Context, messenger: BinaryMessenger) 
             .daemon(false)
             .processNameSuffix("audio")
             .debuggable(false)
-            .version(1)
+            .version(2)
         val connection = object : ServiceConnection {
             private var handled = false
 
