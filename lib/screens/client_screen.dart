@@ -34,10 +34,10 @@ class _ClientScreenState extends State<ClientScreen>
   late final _inCall = NativeInCall(_client);
   // Tabs, first on the right: keypad (opens first), recents, contacts, then
   // messages.
-  static const _keypadTab = 0;
-  static const _recentsTab = 1;
-  static const _contactsTab = 2;
-  static const _messagesTab = 3;
+  static const _recentsTab = 0;
+  static const _contactsTab = 1;
+  static const _messagesTab = 2;
+  static const _keypadTab = 3;
   int _tab = _keypadTab;
 
   List<RecentRow> _recentRows = const [];
@@ -60,10 +60,10 @@ class _ClientScreenState extends State<ClientScreen>
             name: _client.nameForCall(g.latest),
             sim: _client.simBadge(g.latest.subId),
             subtitle: switch (g.latest.type) {
-              'outgoing' => 'مكالمة صادرة',
-              'missed' => 'مكالمة فايتة',
-              'rejected' => 'مكالمة مرفوضة',
-              _ => 'مكالمة واردة',
+              'outgoing' => 'Outgoing',
+              'missed' => 'Missed call',
+              'rejected' => 'Declined call',
+              _ => 'Incoming',
             },
           ),
       ];
@@ -98,8 +98,8 @@ class _ClientScreenState extends State<ClientScreen>
       _widgetChannel
           .invokeMethod<void>('update', {
             'status': connected
-                ? 'متوصل · ${_client.hostName}'
-                : 'بيحاول يتوصل...',
+                ? 'Connected · ${_client.hostName}'
+                : 'Connecting…',
             'unread': unread,
             'missed': missed,
           })
@@ -120,8 +120,8 @@ class _ClientScreenState extends State<ClientScreen>
     if (!mounted) return;
     final undone = await showToast(
       context,
-      ids.length > 1 ? 'اتمسحت ${ids.length} مكالمات' : 'اتمسحت المكالمة',
-      action: 'تراجع',
+      ids.length > 1 ? 'Deleted ${ids.length} calls' : 'Call deleted',
+      action: 'Undo',
     );
     if (undone) {
       await _client.undoDeleteRecents(ids);
@@ -135,13 +135,13 @@ class _ClientScreenState extends State<ClientScreen>
   Future<void> _dial(String number) async {
     int? subId;
     if (_client.askCallSim) {
-      subId = await pickSim(context, _client.sims, 'تتصل من أنهي خط؟');
+      subId = await pickSim(context, _client.sims, 'Call from which line?');
       if (subId == null) return;
     }
     final ussd = isUssdCode(number);
     _client.dial(number, subId: subId);
     if (ussd && _client.ussdPending.isNotEmpty && mounted) {
-      unawaited(showToast(context, 'بنبعت الكود ${number.trim()}…'));
+      unawaited(showToast(context, 'Sending ${number.trim()}…'));
     }
   }
 
@@ -149,13 +149,13 @@ class _ClientScreenState extends State<ClientScreen>
   void _showUssdResult(String code, bool ok, String text) {
     if (!mounted) return;
     final message = ok
-        ? (text.trim().isEmpty ? 'الكود اتنفذ' : text)
+        ? (text.trim().isEmpty ? 'Code accepted' : text)
         : switch (text) {
-            'offline' => 'مش متوصل بتليفون الخط',
-            'timeout' => 'الشبكة ما ردتش على الكود',
-            'unavailable' => 'خدمة الأكواد مش متاحة على الخط ده دلوقتي',
-            'network' => 'الشبكة رفضت الكود',
-            _ => 'الكود ما اشتغلش ($text)',
+            'offline' => 'Not connected to the SIM phone',
+            'timeout' => 'The network did not answer',
+            'unavailable' => 'Codes are not available on this line now',
+            'network' => 'The network rejected the code',
+            _ => 'Code failed ($text)',
           };
     showDialog<void>(
       context: context,
@@ -167,7 +167,7 @@ class _ClientScreenState extends State<ClientScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('تمام'),
+              child: const Text('OK'),
             ),
           ],
         ),
@@ -257,7 +257,7 @@ class _ClientScreenState extends State<ClientScreen>
         return GlassBackdrop(
           child: Scaffold(
             backgroundColor: useFlutterGlass ? Colors.transparent : null,
-            extendBody: true,
+            extendBody: useNativeGlass,
             appBar: AppBar(
               title: _StatusTitle(client: _client),
               backgroundColor: Colors.transparent,
@@ -284,16 +284,16 @@ class _ClientScreenState extends State<ClientScreen>
                     }
                   },
                   itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'sims', child: Text('الخطوط')),
-                    PopupMenuItem(value: 'audio', child: Text('طريقة الصوت')),
+                    PopupMenuItem(value: 'sims', child: Text('Lines')),
+                    PopupMenuItem(value: 'audio', child: Text('Audio method')),
                     PopupMenuItem(
                       value: 'recordings',
-                      child: Text('تسجيلات المكالمات'),
+                      child: Text('Call recordings'),
                     ),
-                    PopupMenuItem(value: 'forget', child: Text('فك الربط')),
+                    PopupMenuItem(value: 'forget', child: Text('Unpair')),
                     PopupMenuItem(
                       value: 'role',
-                      child: Text('تغيير دور التليفون'),
+                      child: Text("Change this phone's role"),
                     ),
                   ],
                 ),
@@ -305,12 +305,12 @@ class _ClientScreenState extends State<ClientScreen>
                   MaterialBanner(
                     leading: const Icon(Icons.lock_outline),
                     content: Text(
-                      'في صلاحيات ناقصة (${_client.missingPermissions.join('، ')})',
+                      "Missing permissions (${_client.missingPermissions.join(', ')})",
                     ),
                     actions: [
                       TextButton(
                         onPressed: _client.requestPermissions,
-                        child: const Text('اسمح'),
+                        child: const Text('Allow'),
                       ),
                     ],
                   ),
@@ -322,7 +322,7 @@ class _ClientScreenState extends State<ClientScreen>
                       TextButton(
                         onPressed: () =>
                             setState(() => _client.lastError = null),
-                        child: const Text('تمام'),
+                        child: const Text('OK'),
                       ),
                     ],
                   ),
@@ -361,27 +361,27 @@ class _ClientScreenState extends State<ClientScreen>
                 if (i == _recentsTab) _client.markMissedSeen();
               },
               items: [
-                const GlassTabItem(
-                  label: 'الأرقام',
-                  symbol: 'circle.grid.3x3.fill',
-                  icon: Icons.dialpad,
-                ),
                 GlassTabItem(
-                  label: 'المكالمات الأخيرة',
+                  label: 'Phone',
                   symbol: 'clock.fill',
                   icon: Icons.history,
                   badge: _tab == _recentsTab ? 0 : _client.recents.unseenMissed,
                 ),
                 const GlassTabItem(
-                  label: 'جهات الاتصال',
+                  label: 'Contacts',
                   symbol: 'person.crop.circle.fill',
                   icon: Icons.contacts_outlined,
                 ),
                 GlassTabItem(
-                  label: 'الرسايل',
+                  label: 'Messages',
                   symbol: 'message.fill',
                   icon: Icons.sms_outlined,
                   badge: _client.messages.unreadCount,
+                ),
+                const GlassTabItem(
+                  label: 'Keypad',
+                  symbol: 'circle.grid.3x3.fill',
+                  icon: Icons.dialpad,
                 ),
               ],
             ),
@@ -410,7 +410,7 @@ class _StatusTitle extends StatelessWidget {
         const SizedBox(width: 8),
         Flexible(
           child: Text(
-            connected ? '${client.hostName}$battery' : 'بيحاول يتوصل...',
+            connected ? '${client.hostName}$battery' : 'Connecting…',
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -446,23 +446,23 @@ class _PairingViewState extends State<_PairingView> {
       builder: (context) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          title: Text('الربط مع $name'),
+          title: Text('Pair with $name'),
           content: TextField(
             controller: _pin,
             autofocus: true,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
-              labelText: 'كود الربط اللي ظاهر على تليفون الخط',
+              labelText: 'The pairing code shown on the SIM phone',
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('إلغاء'),
+              child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, _pin.text),
-              child: const Text('اربط'),
+              child: const Text('Pair'),
             ),
           ],
         ),
@@ -480,7 +480,7 @@ class _PairingViewState extends State<_PairingView> {
       child: Scaffold(
         backgroundColor: useFlutterGlass ? Colors.transparent : null,
         appBar: AppBar(
-          title: const Text('Trrn · الربط'),
+          title: const Text('Trrn · Pairing'),
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
@@ -501,17 +501,17 @@ class _PairingViewState extends State<_PairingView> {
                 margin: const EdgeInsets.only(bottom: 12),
                 tint: Theme.of(context).colorScheme.errorContainer,
                 padding: EdgeInsets.zero,
-                child: const ListTile(title: Text('الكود غلط. جرّب تاني.')),
+                child: const ListTile(title: Text('Wrong code. Try again.')),
               ),
             const Text(
-              'وصّل التليفونين على نفس الواي فاي، أو وصّل التليفون ده بالـhotspot بتاع تليفون الخط، '
-              'وافتح Trrn على تليفون الخط.',
+              'Put both phones on the same Wi-Fi, or connect this phone to the SIM phone\'s hotspot, '
+              'and open Trrn on the SIM phone.',
             ),
             const SizedBox(height: 16),
             Row(
               children: [
                 Text(
-                  'تليفونات لقيناها',
+                  'Phones found',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const Spacer(),
@@ -524,7 +524,7 @@ class _PairingViewState extends State<_PairingView> {
             if (client.found.isEmpty)
               const ListTile(
                 leading: CircularProgressIndicator(),
-                title: Text('بندوّر...'),
+                title: Text('Searching…'),
               ),
             for (final h in client.found.values)
               GlassTile(
@@ -536,7 +536,7 @@ class _PairingViewState extends State<_PairingView> {
               ),
             const SizedBox(height: 24),
             Text(
-              'أو اكتب العنوان بإيدك',
+              'Or type the address yourself',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
@@ -545,13 +545,13 @@ class _PairingViewState extends State<_PairingView> {
               textDirection: TextDirection.ltr,
               keyboardType: TextInputType.url,
               decoration: const InputDecoration(
-                labelText: 'العنوان (مثلًا 192.168.43.1)',
+                labelText: 'Address (for example 192.168.43.1)',
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 8),
             GlassButton(
-              label: 'كمّل',
+              label: 'Continue',
               symbol: 'arrow.left',
               icon: Icons.arrow_forward,
               onTap: () {
@@ -612,22 +612,22 @@ class _CallViewState extends State<_CallView> {
     final c = widget.client;
     final ringing = c.call == CallState.ringing;
     final displayName = c.callNumber.isEmpty
-        ? 'رقم مجهول'
+        ? 'Unknown'
         : c.nameFor(c.callNumber);
     final showSubNumber =
         c.callNumber.isNotEmpty && displayName != c.callNumber;
     var label = ringing
-        ? 'مكالمة جاية...'
+        ? 'Incoming call…'
         : c.connecting
-        ? 'جاري الاتصال…'
+        ? 'Connecting…'
         : c.held
-        ? 'المكالمة على الانتظار'
-        : 'المكالمة شغالة';
+        ? 'Call on hold'
+        : 'Call in progress';
     if (!ringing && c.callStarted != null) {
       final d = DateTime.now().difference(c.callStarted!);
       final mmss =
           '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-      label = c.held ? '$mmss · انتظار' : mmss;
+      label = c.held ? '$mmss · hold' : mmss;
     }
     final speakerActive = c.audioStreaming ? c.localSpeaker : c.speakerOn;
     return GlassBackdrop(
@@ -641,9 +641,9 @@ class _CallViewState extends State<_CallView> {
                 const SizedBox(height: 24),
                 Text(
                   [
-                    'عن طريق ${c.hostName}',
+                    'via ${c.hostName}',
                     if (c.simBadge(c.callSubId).isNotEmpty)
-                      'الخط ${c.simBadge(c.callSubId)}',
+                      'Line ${c.simBadge(c.callSubId)}',
                   ].join(' · '),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
@@ -681,7 +681,7 @@ class _CallViewState extends State<_CallView> {
                         ),
                         SizedBox(width: 6),
                         Text(
-                          'جاري التسجيل',
+                          'Recording',
                           style: TextStyle(
                             color: Colors.red,
                             fontWeight: FontWeight.w600,
@@ -692,7 +692,7 @@ class _CallViewState extends State<_CallView> {
                   ],
                   if (!ringing && !c.connecting && !c.audioStreaming) ...[
                     const SizedBox(height: 6),
-                    const Text('الصوت على تليفون الخط'),
+                    const Text('Audio on the SIM phone'),
                   ],
                   const Spacer(),
                   if (!ringing)
@@ -705,7 +705,7 @@ class _CallViewState extends State<_CallView> {
                         children: [
                           _CallToggle(
                             icon: c.muted ? Icons.mic_off : Icons.mic,
-                            label: 'كتم',
+                            label: 'Mute',
                             active: c.muted,
                             onTap: () => c.setMute(!c.muted),
                           ),
@@ -713,7 +713,9 @@ class _CallViewState extends State<_CallView> {
                             icon: speakerActive
                                 ? Icons.volume_up
                                 : Icons.volume_down,
-                            label: c.audioStreaming ? 'سبيكر' : 'سبيكر الخط',
+                            label: c.audioStreaming
+                                ? 'Speaker'
+                                : 'Line speaker',
                             active: speakerActive,
                             onTap: c.audioStreaming
                                 ? c.toggleLocalSpeaker
@@ -722,14 +724,14 @@ class _CallViewState extends State<_CallView> {
                           if (c.controlsAvailable)
                             _CallToggle(
                               icon: Icons.dialpad,
-                              label: 'الأرقام',
+                              label: 'Keypad',
                               active: false,
                               onTap: () => setState(() => _showKeypad = true),
                             ),
                           if (c.controlsAvailable && c.canHold)
                             _CallToggle(
                               icon: c.held ? Icons.play_arrow : Icons.pause,
-                              label: 'انتظار',
+                              label: 'Hold',
                               active: c.held,
                               onTap: () => c.setHold(!c.held),
                             ),
@@ -738,7 +740,7 @@ class _CallViewState extends State<_CallView> {
                               icon: c.recorder.recording
                                   ? Icons.stop
                                   : Icons.fiber_manual_record,
-                              label: c.recorder.recording ? 'بيسجل' : 'تسجيل',
+                              label: c.recorder.recording ? 'Stop' : 'Record',
                               active: c.recorder.recording,
                               activeColor: Colors.red,
                               onTap: c.toggleRecording,
@@ -748,7 +750,7 @@ class _CallViewState extends State<_CallView> {
                     ),
                 ] else ...[
                   Text(
-                    _dtmfSent.isEmpty ? 'لوحة الأرقام' : _dtmfSent,
+                    _dtmfSent.isEmpty ? 'Keypad' : _dtmfSent,
                     textDirection: TextDirection.ltr,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
@@ -798,7 +800,7 @@ class _CallViewState extends State<_CallView> {
                   const SizedBox(height: 12),
                   TextButton(
                     onPressed: () => setState(() => _showKeypad = false),
-                    child: const Text('إخفاء الأرقام'),
+                    child: const Text('Hide keypad'),
                   ),
                   const Spacer(),
                 ],
@@ -809,7 +811,7 @@ class _CallViewState extends State<_CallView> {
                       tint: GlassTint.red,
                       icon: Icons.call_end,
                       symbol: 'phone.down.fill',
-                      label: ringing ? 'رفض' : 'قفل',
+                      label: ringing ? 'Decline' : 'End',
                       onTap: c.hangUp,
                     ),
                     if (ringing)
@@ -817,7 +819,7 @@ class _CallViewState extends State<_CallView> {
                         tint: GlassTint.green,
                         icon: Icons.call,
                         symbol: 'phone.fill',
-                        label: 'رد',
+                        label: 'Answer',
                         onTap: c.answer,
                       ),
                   ],
