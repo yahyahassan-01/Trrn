@@ -25,7 +25,7 @@ Future<int?> pickSim(BuildContext context, List<Sim> sims, String title) {
         cancelButton: CupertinoActionSheetAction(
           isDefaultAction: true,
           onPressed: () => Navigator.pop(context),
-          child: const Text('إلغاء'),
+          child: const Text('Cancel'),
         ),
       ),
     );
@@ -115,11 +115,11 @@ class _MaterialSimSettings extends StatelessWidget {
     }
 
     final choices = [
-      const DropdownMenuItem(value: SimChoice.system, child: Text('الافتراضي')),
+      const DropdownMenuItem(value: SimChoice.system, child: Text('Default')),
       if (sims.length > 1)
         const DropdownMenuItem(
           value: SimChoice.ask,
-          child: Text('اسأل كل مرة'),
+          child: Text('Ask every time'),
         ),
       for (final sim in sims)
         DropdownMenuItem(value: sim.subId, child: Text(sim.label)),
@@ -131,32 +131,31 @@ class _MaterialSimSettings extends StatelessWidget {
         shrinkWrap: true,
         children: [
           ListTile(
-            title: Text(
-              'الخطوط',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            title: Text('Lines', style: Theme.of(context).textTheme.titleLarge),
           ),
           if (sims.isEmpty)
-            const ListTile(title: Text('تليفون الخط مبعتش خطوطه لسه')),
+            const ListTile(
+              title: Text('The SIM phone has not sent its lines yet'),
+            ),
           for (final sim in sims) ...[
             ListTile(
               leading: CircleAvatar(child: Text(sim.badge)),
               title: Text(sim.label),
             ),
             SwitchListTile(
-              title: const Text('المكالمات توصل هنا'),
+              title: const Text('Calls arrive here'),
               value: settings.callsOn(sim.subId),
               onChanged: (v) => save((s) => s.relayCalls[sim.subId] = v),
             ),
             SwitchListTile(
-              title: const Text('الرسايل توصل هنا'),
+              title: const Text('Messages arrive here'),
               value: settings.smsOn(sim.subId),
               onChanged: (v) => save((s) => s.relaySms[sim.subId] = v),
             ),
           ],
           if (sims.isNotEmpty) ...[
             ListTile(
-              title: const Text('المكالمات الجديدة من'),
+              title: const Text('New calls from'),
               subtitle: DropdownButton<int>(
                 isExpanded: true,
                 value: valid(settings.callSim),
@@ -165,7 +164,7 @@ class _MaterialSimSettings extends StatelessWidget {
               ),
             ),
             ListTile(
-              title: const Text('الرسايل الجديدة من'),
+              title: const Text('New messages from'),
               subtitle: DropdownButton<int>(
                 isExpanded: true,
                 value: valid(settings.smsSim),
