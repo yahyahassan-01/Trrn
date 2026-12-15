@@ -12,4 +12,7 @@ interface ICallAudioHelper {
 
     // Runs a command as this privileged user and returns its exit code.
     int run(in String[] command) = 3;
+
+    // Runs a command and returns "<exit code>\n<output>".
+    String runForOutput(in String[] command) = 4;
 }
