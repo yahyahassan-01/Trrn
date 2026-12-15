@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../audio_choice.dart';
 import '../client_service.dart';
 import 'glass.dart';
+import 'glass_android.dart';
 
 /// Asks how call audio should travel (`root` or `board`); the choice is saved
 /// on the SIM phone.
@@ -71,31 +72,40 @@ Future<String?> pickAudioMethod(BuildContext context, ClientService client) {
   return showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
     builder: (context) => Directionality(
       textDirection: TextDirection.rtl,
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(
-                'طريقة الصوت',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            for (final c in AudioChoice.all)
-              ListTile(
-                leading: Icon(
-                  client.audioMethod == c.value
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: GlassSurface(
+          radius: 28,
+          padding: EdgeInsets.zero,
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  title: Text(
+                    'طريقة الصوت',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-                title: Text(c.title),
-                subtitle: Text(status(c)),
-                enabled: usable(c),
-                onTap: () => Navigator.pop(context, c.value),
-              ),
-          ],
+                for (final c in AudioChoice.all)
+                  ListTile(
+                    leading: Icon(
+                      client.audioMethod == c.value
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                    ),
+                    title: Text(c.title),
+                    subtitle: Text(status(c)),
+                    enabled: usable(c),
+                    onTap: () => Navigator.pop(context, c.value),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     ),
