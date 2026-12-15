@@ -50,10 +50,10 @@ class _HostScreenState extends State<HostScreen> with WidgetsBindingObserver {
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('تليفون الخط'),
+            title: const Text('SIM phone'),
             actions: [
               IconButton(
-                tooltip: 'السجل',
+                tooltip: 'Log',
                 icon: const Icon(Icons.receipt_long_outlined),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -62,7 +62,7 @@ class _HostScreenState extends State<HostScreen> with WidgetsBindingObserver {
                 ),
               ),
               IconButton(
-                tooltip: 'تغيير دور التليفون',
+                tooltip: "Change this phone's role",
                 icon: const Icon(Icons.swap_horiz),
                 onPressed: () async {
                   await _host.stop();
@@ -80,7 +80,7 @@ class _HostScreenState extends State<HostScreen> with WidgetsBindingObserver {
                   color: scheme.errorContainer,
                   onColor: scheme.onErrorContainer,
                   title: _host.error!,
-                  action: 'حاول تاني',
+                  action: 'Try again',
                   onAction: _host.start,
                 ),
               if (_host.missingPermissions.isNotEmpty)
@@ -88,20 +88,20 @@ class _HostScreenState extends State<HostScreen> with WidgetsBindingObserver {
                   icon: Icons.lock_outline,
                   color: scheme.tertiaryContainer,
                   onColor: scheme.onTertiaryContainer,
-                  title: 'في صلاحيات ناقصة',
-                  subtitle: _host.missingPermissions.join('، '),
-                  action: 'اسمح',
+                  title: 'Missing permissions',
+                  subtitle: _host.missingPermissions.join(', '),
+                  action: 'Allow',
                   onAction: _host.requestPermissions,
                 ),
               _StatusCard(host: _host),
               const SizedBox(height: 24),
-              const _SectionHeader('الخطوط'),
+              const _SectionHeader('Lines'),
               if (_host.sims.isEmpty)
                 const Card.outlined(
                   child: ListTile(
                     leading: Icon(Icons.sim_card_alert_outlined),
-                    title: Text('مفيش شريحة شغالة'),
-                    subtitle: Text('أو صلاحية التليفون لسه ناقصة'),
+                    title: Text('No active SIM'),
+                    subtitle: Text('or the phone permission is still missing'),
                   ),
                 ),
               for (final sim in _host.sims) ...[
@@ -110,11 +110,11 @@ class _HostScreenState extends State<HostScreen> with WidgetsBindingObserver {
               ],
               if (_host.sims.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                const _SectionHeader('الخط الافتراضي'),
+                const _SectionHeader('Default line'),
                 _DefaultSimCard(host: _host),
               ],
               const SizedBox(height: 24),
-              const _SectionHeader('طريقة الصوت'),
+              const _SectionHeader('Audio method'),
               _AudioMethodCard(host: _host),
             ],
           ),
@@ -209,19 +209,19 @@ class _StatusCard extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         icon: const Icon(Icons.link_off),
-        title: const Text('إلغاء الربط؟'),
+        title: const Text('Unpair?'),
         content: Text(
-          'التليفون ده هينسى ${host.pairedDevices.join('، ')} ويعمل كود ربط جديد. '
-          'علشان ترجع تربطه لازم تدخل الكود الجديد عليه.',
+          "This phone will forget ${host.pairedDevices.join(', ')} and make a new pairing code. "
+          'To pair again you will have to enter the new code on it.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('رجوع'),
+            child: const Text('Back'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('إلغاء الربط'),
+            child: const Text('Unpair'),
           ),
         ],
       ),
@@ -255,17 +255,17 @@ class _StatusCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'مربوط بـ ${host.pairedDevices.join('، ')}',
+                        "Paired with ${host.pairedDevices.join(', ')}",
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: scheme.onPrimaryContainer,
                         ),
                       ),
                       Text(
                         connected
-                            ? 'متوصل دلوقتي'
+                            ? 'Connected now'
                             : host.bleLinked
-                            ? 'متوصل بالبلوتوث (التطبيق في الخلفية)'
-                            : 'مش متوصل دلوقتي',
+                            ? 'Connected over Bluetooth (app in background)'
+                            : 'Not connected now',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onPrimaryContainer.withValues(
                             alpha: 0.8,
@@ -281,7 +281,7 @@ class _StatusCard extends StatelessWidget {
                     size: 10,
                     color: host.running ? Colors.green : scheme.error,
                   ),
-                  label: Text(host.running ? 'شغال' : 'واقف'),
+                  label: Text(host.running ? 'Running' : 'Stopped'),
                   visualDensity: VisualDensity.compact,
                 ),
               ],
@@ -291,7 +291,7 @@ class _StatusCard extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: () => _unpair(context),
                 icon: const Icon(Icons.link_off),
-                label: const Text('إلغاء الربط'),
+                label: const Text('Unpair'),
               ),
             ),
           ],
@@ -326,8 +326,8 @@ class _StatusCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     connected
-                        ? 'متوصل بـ ${host.clientNames.join('، ')}'
-                        : 'مستني التليفون التاني',
+                        ? "Connected to ${host.clientNames.join(', ')}"
+                        : 'Waiting for the other phone',
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: scheme.onPrimaryContainer,
                     ),
@@ -339,14 +339,14 @@ class _StatusCard extends StatelessWidget {
                     size: 10,
                     color: host.running ? Colors.green : scheme.error,
                   ),
-                  label: Text(host.running ? 'شغال' : 'واقف'),
+                  label: Text(host.running ? 'Running' : 'Stopped'),
                   visualDensity: VisualDensity.compact,
                 ),
               ],
             ),
             const SizedBox(height: 20),
             Text(
-              'كود الربط',
+              'Pairing code',
               textAlign: TextAlign.center,
               style: theme.textTheme.labelLarge?.copyWith(
                 color: scheme.onPrimaryContainer,
@@ -375,17 +375,17 @@ class _StatusCard extends StatelessWidget {
                       : () {
                           Clipboard.setData(ClipboardData(text: host.pin));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('اتنسخ الكود')),
+                            const SnackBar(content: Text('Code copied')),
                           );
                         },
                   icon: const Icon(Icons.copy),
-                  label: const Text('نسخ'),
+                  label: const Text('Copy'),
                 ),
                 const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: host.resetPin,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('كود جديد'),
+                  label: const Text('New code'),
                 ),
               ],
             ),
@@ -401,7 +401,7 @@ class _StatusCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     host.addresses.isEmpty
-                        ? 'بيدوّر على عنوان الشبكة...'
+                        ? 'Finding the network address…'
                         : host.addresses.join('  ·  '),
                     textDirection: TextDirection.ltr,
                     textAlign: TextAlign.end,
@@ -445,9 +445,9 @@ class _SimCard extends StatelessWidget {
               foregroundColor: scheme.onSecondaryContainer,
               child: Text(sim.badge),
             ),
-            title: Text(carrier.isEmpty ? 'الخط ${sim.badge}' : carrier),
+            title: Text(carrier.isEmpty ? 'Line ${sim.badge}' : carrier),
             subtitle: Text(
-              sim.number.isEmpty ? 'الخط ${sim.badge}' : sim.number,
+              sim.number.isEmpty ? 'Line ${sim.badge}' : sim.number,
               textDirection: sim.number.isEmpty ? null : TextDirection.ltr,
               textAlign: TextAlign.start,
             ),
@@ -455,17 +455,15 @@ class _SimCard extends StatelessWidget {
           const Divider(height: 1),
           SwitchListTile(
             secondary: const Icon(Icons.call_outlined),
-            title: const Text('ابعت المكالمات'),
-            subtitle: const Text(
-              'المكالمات اللي بتيجي على الخط ده توصل للآيفون',
-            ),
+            title: const Text('Relay calls'),
+            subtitle: const Text('Calls to this line reach the other phone'),
             value: settings.callsOn(sim.subId),
             onChanged: (v) => _save((s) => s.relayCalls[sim.subId] = v),
           ),
           SwitchListTile(
             secondary: const Icon(Icons.sms_outlined),
-            title: const Text('ابعت الرسايل'),
-            subtitle: const Text('رسايل الخط ده توصل للآيفون'),
+            title: const Text('Relay messages'),
+            subtitle: const Text('Messages on this line reach the other phone'),
             value: settings.smsOn(sim.subId),
             onChanged: (v) => _save((s) => s.relaySms[sim.subId] = v),
           ),
@@ -482,11 +480,11 @@ class _DefaultSimCard extends StatelessWidget {
   final HostService host;
 
   String _label(int value) {
-    if (value == SimChoice.ask) return 'اسأل كل مرة';
+    if (value == SimChoice.ask) return 'Ask every time';
     for (final sim in host.sims) {
       if (sim.subId == value) return sim.label;
     }
-    return 'الافتراضي بتاع التليفون';
+    return 'The phone default';
   }
 
   Future<void> _choose(
@@ -496,8 +494,8 @@ class _DefaultSimCard extends StatelessWidget {
     void Function(SimSettings s, int v) apply,
   ) async {
     final choices = <(int, String)>[
-      (SimChoice.system, 'الافتراضي بتاع التليفون'),
-      if (host.sims.length > 1) (SimChoice.ask, 'اسأل كل مرة'),
+      (SimChoice.system, 'The phone default'),
+      if (host.sims.length > 1) (SimChoice.ask, 'Ask every time'),
       for (final sim in host.sims) (sim.subId, sim.label),
     ];
     final picked = await showModalBottomSheet<int>(
@@ -548,12 +546,12 @@ class _DefaultSimCard extends StatelessWidget {
         children: [
           ListTile(
             leading: const Icon(Icons.phone_forwarded_outlined),
-            title: const Text('المكالمات الجديدة من'),
+            title: const Text('New calls from'),
             subtitle: Text(_label(settings.callSim)),
             trailing: const Icon(Icons.expand_more),
             onTap: () => _choose(
               context,
-              'المكالمات الجديدة من',
+              'New calls from',
               settings.callSim,
               (s, v) => s.callSim = v,
             ),
@@ -561,12 +559,12 @@ class _DefaultSimCard extends StatelessWidget {
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
             leading: const Icon(Icons.forward_to_inbox_outlined),
-            title: const Text('الرسايل الجديدة من'),
+            title: const Text('New messages from'),
             subtitle: Text(_label(settings.smsSim)),
             trailing: const Icon(Icons.expand_more),
             onTap: () => _choose(
               context,
-              'الرسايل الجديدة من',
+              'New messages from',
               settings.smsSim,
               (s, v) => s.smsSim = v,
             ),
@@ -586,9 +584,9 @@ class _LogPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: host,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: const Text('السجل')),
+        appBar: AppBar(title: const Text('Log')),
         body: host.log.isEmpty
-            ? const Center(child: Text('مفيش حاجة لسه'))
+            ? const Center(child: Text('Nothing yet'))
             : ListView.separated(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 itemCount: host.log.length,
@@ -627,7 +625,7 @@ class _AudioMethodCard extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('تمام'),
+            child: const Text('OK'),
           ),
         ],
       ),
@@ -686,7 +684,7 @@ class _AudioMethodCard extends StatelessWidget {
                       if (selected)
                         Icon(Icons.check_circle, color: scheme.primary),
                       IconButton(
-                        tooltip: 'الاختيار ده بيعمل إيه',
+                        tooltip: 'What this option does',
                         icon: const Icon(Icons.info_outline),
                         onPressed: () => _info(context, choice),
                       ),
@@ -713,10 +711,10 @@ class _AudioMethodCard extends StatelessWidget {
                     : const Icon(Icons.verified_user_outlined),
                 label: Text(
                   host.probingRoot
-                      ? 'بجرب صلاحية الروت...'
+                      ? 'Testing root…'
                       : host.rootGranted
-                      ? 'إعادة فحص الروت والصوت'
-                      : 'تجهيز واختبار الروت',
+                      ? 'Re-check root and audio'
+                      : 'Set up and test root',
                 ),
               ),
             ),
@@ -736,8 +734,8 @@ class _AudioMethodCard extends StatelessWidget {
                 icon: const Icon(Icons.shield_outlined),
                 label: Text(
                   host.shizukuState == 'no_permission'
-                      ? 'اسمح لـ Trrn في Shizuku'
-                      : 'إعادة فحص Shizuku',
+                      ? 'Allow Trrn in Shizuku'
+                      : 'Re-check Shizuku',
                 ),
               ),
             ),
@@ -754,7 +752,9 @@ class _AudioMethodCard extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.memory_outlined),
                 label: Text(
-                  host.board.found ? 'إدارة وإعداد بوردة ESP' : 'إعداد بوردة ESP',
+                  host.board.found
+                      ? 'Manage and set up the ESP board'
+                      : 'ESP board setup',
                 ),
               ),
             ),
@@ -763,7 +763,7 @@ class _AudioMethodCard extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               leading: Icon(Icons.graphic_eq, color: scheme.primary),
-              title: const Text('صوت المكالمة رايح للتليفون التاني دلوقتي'),
+              title: const Text('Call audio is going to the other phone now'),
             ),
           ],
         ],
