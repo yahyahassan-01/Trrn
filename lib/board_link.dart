@@ -118,9 +118,9 @@ class BoardLink extends ChangeNotifier implements BoardTransport {
         usb = '${e['usb'] ?? 'none'}';
         if (usb != prevUsb) {
           if (usb == 'open') {
-            onLog?.call('كابل البوردة: متوصل');
+            onLog?.call('Board cable: connected');
           } else if (prevUsb == 'open') {
-            onLog?.call('كابل البوردة: اتفصل ($usb)');
+            onLog?.call('Board cable: disconnected ($usb)');
           }
         }
         if (usb == 'open') {
@@ -350,9 +350,9 @@ class BoardLink extends ChangeNotifier implements BoardTransport {
             'heap ${e['heap'] ?? '?'}',
           );
           if (_lastUp != null) {
-            onLog?.call('البوردة عملت ريستارت ($why، بعد $_lastUp ث)');
+            onLog?.call('Board restarted ($why, after $_lastUp s)');
           } else if (reset != null) {
-            onLog?.call('البوردة ${e['fw'] ?? ''}: آخر تشغيل ($why)');
+            onLog?.call('Board ${e['fw'] ?? ''}: last run ($why)');
           }
         }
         _lastUp = up;
@@ -367,9 +367,11 @@ class BoardLink extends ChangeNotifier implements BoardTransport {
         final prevBt = bluetooth;
         bluetooth = e['state'] == 'connected' ? 'connected' : 'known';
         if (prevBt == 'connected' && bluetooth != 'connected') {
-          onLog?.call('بلوتوث البوردة فصل (hfp=${e['hfp_state'] ?? '?'})');
-        } else if (prevBt.isNotEmpty && prevBt != 'connected' && bluetooth == 'connected') {
-          onLog?.call('بلوتوث البوردة رجع اتصل');
+          onLog?.call('Board Bluetooth dropped (hfp=${e['hfp_state'] ?? '?'})');
+        } else if (prevBt.isNotEmpty &&
+            prevBt != 'connected' &&
+            bluetooth == 'connected') {
+          onLog?.call('Board Bluetooth reconnected');
         }
       case 'audio':
         audioRate = (e['rate'] as num?)?.toInt() ?? 0;
@@ -514,7 +516,10 @@ class BoardLink extends ChangeNotifier implements BoardTransport {
     }
     _lastRx = now;
     _rxPkts++;
-    _statsTimer ??= Timer.periodic(const Duration(seconds: 5), (_) => _logStats());
+    _statsTimer ??= Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _logStats(),
+    );
     if (seq == null) return 0;
     final expected = _nextSeq;
     var missed = 0;
@@ -593,14 +598,14 @@ class BoardLink extends ChangeNotifier implements BoardTransport {
   }
 
   static String _resetLabel(int? code) => switch (code) {
-    1 => 'توصيل كهربا',
-    3 => 'سوفت وير',
-    4 => 'كرَاش/Panic',
-    5 || 6 || 7 => 'واتش دوج',
-    9 => 'ضعف كهربا/Brownout',
-    14 => 'تذبذب كهربا',
-    null => 'غير معروف',
-    _ => 'كود $code',
+    1 => 'power',
+    3 => 'software',
+    4 => 'crash/panic',
+    5 || 6 || 7 => 'watchdog',
+    9 => 'brownout',
+    14 => 'power glitch',
+    null => 'unknown',
+    _ => 'Code $code',
   };
 
   /// 8 kHz -> 16 kHz: each sample twice (good enough for telephone audio).
