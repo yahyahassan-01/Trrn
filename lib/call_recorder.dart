@@ -245,8 +245,10 @@ class CallRecorder extends ChangeNotifier {
     _clock?.stop();
     _clock = null;
 
-    final tail = (_down.length > _up.length ? _down.length : _up.length)
-        .clamp(0, 1600);
+    final tail = (_down.length > _up.length ? _down.length : _up.length).clamp(
+      0,
+      1600,
+    );
     if (tail > 0) _writeMixedSamples(tail);
 
     final raf = _file;
@@ -402,9 +404,7 @@ class CallRecorder extends ChangeNotifier {
   Future<void> _saveIndex() async {
     if (_dir == null) return;
     final file = File('$_dir/recordings.json');
-    await file.writeAsString(
-      jsonEncode([for (final r in items) r.toJson()]),
-    );
+    await file.writeAsString(jsonEncode([for (final r in items) r.toJson()]));
   }
 
   Future<String?> _resolveDir() async {
