@@ -170,6 +170,11 @@ class HostService extends ChangeNotifier {
 
       _nativeEvents = _events.receiveBroadcastStream().listen(_onNativeEvent);
       _audio.setMethodCallHandler((call) async {
+        // Native side reporting something for the log card (call control steps).
+        if (call.method == 'log' && call.arguments is String) {
+          _log(call.arguments as String);
+          return;
+        }
         if (call.method == 'state' && call.arguments is Map) {
           final uplink = call.arguments['uplink'] == true;
           if (uplink != _audioUplinkReady) {
