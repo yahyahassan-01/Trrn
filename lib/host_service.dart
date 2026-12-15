@@ -38,9 +38,9 @@ class HostService extends ChangeNotifier {
   Future<void> _startBle() async {
     try {
       final ok = await _ble.invokeMethod<bool>('start', {'pin': pin}) ?? false;
-      _log(ok ? 'بلوتوث: شغال' : 'بلوتوث: مقفول أو محتاج إذن');
+      _log(ok ? 'Bluetooth: on' : 'Bluetooth: off or needs permission');
     } on PlatformException catch (e) {
-      _log('بلوتوث: ${e.message}');
+      _log('Bluetooth: ${e.message}');
     }
   }
 
@@ -174,7 +174,11 @@ class HostService extends ChangeNotifier {
           final uplink = call.arguments['uplink'] == true;
           if (uplink != _audioUplinkReady) {
             _audioUplinkReady = uplink;
-            _log(uplink ? 'الصوت: الاتجاهين شغال (Telephony TX)' : 'الصوت: استماع فقط (بدون Telephony TX)');
+            _log(
+              uplink
+                  ? 'Audio: two-way (Telephony TX)'
+                  : 'Audio: listen only (no Telephony TX)',
+            );
             notifyListeners();
             for (final ws in _clients.toList()) {
               _sendAudio(ws);
@@ -214,10 +218,10 @@ class HostService extends ChangeNotifier {
         (_) => _sendStatus(),
       );
       running = true;
-      _log('السيرفر شغال على المنفذ ${TrrnProtocol.port}');
+      _log('Server running on port ${TrrnProtocol.port}');
     } catch (e) {
       error = '$e';
-      _log('خطأ: $e');
+      _log('Error: $e');
       await stop();
     }
     notifyListeners();
@@ -303,7 +307,7 @@ class HostService extends ChangeNotifier {
     pairedDevices = [];
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('paired_devices');
-    _log('اتلغى الربط');
+    _log('Unpaired');
     await resetPin();
   }
 
@@ -323,7 +327,8 @@ class HostService extends ChangeNotifier {
   String _newHostId() {
     final r = Random.secure();
     return [
-      for (var i = 0; i < 8; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      for (var i = 0; i < 8; i++)
+        r.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ].join();
   }
 
@@ -356,11 +361,11 @@ class HostService extends ChangeNotifier {
       notifyListeners();
       // Only the Wi-Fi address (listed first) matters to the other phone.
       if (!moved || now.isEmpty) return;
-      _log('الشبكة اتغيرت: ${now.first}');
+      _log('Network changed: ${now.first}');
       try {
         await _announce();
       } catch (e) {
-        _log('إعلان على الشبكة: $e');
+        _log('Network announce: $e');
       }
       _bleAddress();
     } finally {
@@ -431,7 +436,7 @@ class HostService extends ChangeNotifier {
                 'subId': _lastCall?['subId'] ?? -1,
               }),
             );
-            _log('اتوصل: ${_clientNames[ws]}');
+            _log('Connected: ${_clientNames[ws]}');
             _sendAudio(ws);
             _syncAudio();
             notifyListeners();
@@ -451,7 +456,7 @@ class HostService extends ChangeNotifier {
       },
       onDone: () {
         authTimer.cancel();
-        if (_clients.remove(ws)) _log('اتفصل: ${_clientNames[ws]}');
+        if (_clients.remove(ws)) _log('Disconnected: ${_clientNames[ws]}');
         _syncAudio();
         _clientNames.remove(ws);
         notifyListeners();
@@ -532,7 +537,7 @@ class HostService extends ChangeNotifier {
       default:
         return;
     }
-    _log('أمر من التليفون التاني: $type');
+    _log('Command from the other phone: $type');
     try {
       final ok = await _methods.invokeMethod<bool>(method, args) ?? false;
       ws.add(TrrnProtocol.encode(TrrnProtocol.result, {'cmd': type, 'ok': ok}));
@@ -544,7 +549,7 @@ class HostService extends ChangeNotifier {
           'error': e.code,
         }),
       );
-      _log('فشل $type: ${e.message}');
+      _log('Failed $type: ${e.message}');
     }
   }
 
@@ -552,7 +557,7 @@ class HostService extends ChangeNotifier {
   /// answer, which Android would otherwise show only on this phone's screen.
   Future<void> _runUssd(WebSocket ws, Map<String, Object?> msg) async {
     final code = '${msg['code'] ?? ''}'.trim();
-    _log('كود USSD من التليفون التاني: $code');
+    _log('USSD code from the other phone: $code');
     Map<String, Object?> reply;
     try {
       final res = await _methods.invokeMapMethod<String, Object?>('ussd', {
@@ -567,7 +572,7 @@ class HostService extends ChangeNotifier {
     } on PlatformException catch (e) {
       reply = {'ok': false, 'error': e.code};
     }
-    if (reply['ok'] != true) _log('فشل كود USSD: ${reply['error']}');
+    if (reply['ok'] != true) _log('USSD failed: ${reply['error']}');
     try {
       ws.add(
         TrrnProtocol.encode(TrrnProtocol.ussdResult, {'code': code, ...reply}),
@@ -629,7 +634,7 @@ class HostService extends ChangeNotifier {
       return;
     } else if (type == TrrnProtocol.sms) {
       if (!simSettings.smsOn(subId)) return;
-      _log('رسالة من ${fields['from']}');
+      _log('Message from ${fields['from']}');
       _bleNotify('2|${fields['from'] ?? ''}|${fields['body'] ?? ''}');
     }
     _broadcastToClients(TrrnProtocol.encode(type, fields));
@@ -687,7 +692,7 @@ class HostService extends ChangeNotifier {
           }),
         );
       }
-      _log('مكالمة على التليفون ده: ${next['number']}');
+      _log("Call on this phone: ${next['number']}");
       // With the board connected, Android would send this call to it too.
       if (board.callLinkReady) _route(false);
       return;
@@ -696,7 +701,7 @@ class HostService extends ChangeNotifier {
     final out = next ?? {'state': 'idle', 'number': '', 'subId': subId};
     if (out['state'] == 'ringing') _bleNotify('1|${out['number'] ?? ''}');
     if (out['state'] == 'idle') _bleNotify('3|');
-    _log('مكالمة: ${out['state']} ${out['number']}');
+    _log('Call: ${out['state']} ${out['number']}');
     _broadcastCall(out);
     _syncAudio();
   }
@@ -755,7 +760,7 @@ class HostService extends ChangeNotifier {
       final list = await _methods.invokeListMethod<Object?>('sims') ?? [];
       sims = [for (final s in list) Sim.fromJson(s)];
     } on PlatformException catch (e) {
-      _log('الخطوط: ${e.message}');
+      _log('Lines: ${e.message}');
     }
     notifyListeners();
   }
@@ -790,7 +795,7 @@ class HostService extends ChangeNotifier {
       final list = await _methods.invokeListMethod<Object?>('contacts') ?? [];
       ws.add(TrrnProtocol.encode(TrrnProtocol.contacts, {'list': list}));
     } on PlatformException catch (e) {
-      _log('الأسماء: ${e.message}');
+      _log('Names: ${e.message}');
     }
   }
 
@@ -807,7 +812,7 @@ class HostService extends ChangeNotifier {
       ];
       ws.add(TrrnProtocol.encode(TrrnProtocol.threads, {'list': shown}));
     } on PlatformException catch (e) {
-      _log('الرسايل: ${e.message}');
+      _log('Messages: ${e.message}');
     }
   }
 
@@ -835,7 +840,7 @@ class HostService extends ChangeNotifier {
         }),
       );
     } on PlatformException catch (e) {
-      _log('الرسايل: ${e.message}');
+      _log('Messages: ${e.message}');
     }
   }
 
@@ -849,9 +854,9 @@ class HostService extends ChangeNotifier {
     if (list.isEmpty) return;
     try {
       await _methods.invokeMethod('deleteRecents', {'ids': list});
-      _log('اتمسح ${list.length} من سجل المكالمات');
+      _log('Deleted ${list.length} from the call log');
     } on PlatformException catch (e) {
-      _log('مسح من سجل المكالمات: ${e.message}');
+      _log('Clearing the call log: ${e.message}');
     }
   }
 
@@ -867,7 +872,7 @@ class HostService extends ChangeNotifier {
       ];
       ws.add(TrrnProtocol.encode(TrrnProtocol.recents, {'list': shown}));
     } on PlatformException catch (e) {
-      _log('سجل المكالمات: ${e.message}');
+      _log('Call log: ${e.message}');
     }
   }
 
@@ -911,18 +916,20 @@ class HostService extends ChangeNotifier {
       rootGranted = ok;
       rootTelephonyTx = tx;
       if (!ok) {
-        _log('فشل إذن الروت: ${res?['error'] ?? 'مرفوض'}');
+        _log('Root permission failed: ${res?['error'] ?? 'denied'}');
       } else if (tx) {
-        _log('الروت جاهز: الصوت في الاتجاهين (Telephony TX متاح)');
+        _log('Root ready: two-way audio (Telephony TX available)');
       } else {
-        _log('الروت شغال (Telephony TX مش ظاهر بره المكالمة — جرب أثناء مكالمة)');
+        _log(
+          'Root works (Telephony TX does not show outside a call — try during a call)',
+        );
       }
       if (ok) {
         _companionAsked = false;
         await _enableCompanion();
       }
     } on PlatformException catch (e) {
-      _log('فشل اختبار الروت: ${e.message}');
+      _log('Root test failed: ${e.message}');
     } finally {
       probingRoot = false;
       await refreshAudioStatus();
@@ -986,11 +993,11 @@ class HostService extends ChangeNotifier {
             'method': companionMethod,
           }) ??
           false;
-      _log(ok ? 'التحكم في المكالمة: جاهز' : 'التحكم في المكالمة: ما اشتغلش');
+      _log(ok ? 'Call control: ready' : 'Call control: did not work');
       if (!ok) _companionAsked = false;
     } on PlatformException catch (e) {
       _companionAsked = false;
-      _log('التحكم في المكالمة: ${e.message}');
+      _log('Call control: ${e.message}');
     }
   }
 
@@ -1043,7 +1050,7 @@ class HostService extends ChangeNotifier {
       // Bluetooth, so this phone stays silent.
       await _route(true);
       audioStreaming = true;
-      _log('الصوت: شغال (البوردة)');
+      _log('Audio: running (board)');
       // This phone's screen goes dark ("the call is on your other phone").
       _callScreen(true);
       _callNetLock(true);
@@ -1063,10 +1070,10 @@ class HostService extends ChangeNotifier {
             false;
         audioStreaming = ok;
         _log(
-          ok ? 'الصوت: شغال ($audioMethod)' : 'الصوت: ما اشتغلش ($audioMethod)',
+          ok ? 'Audio: running ($audioMethod)' : 'Audio: failed ($audioMethod)',
         );
       } on PlatformException catch (e) {
-        _log('الصوت: ${e.message}');
+        _log('Audio: ${e.message}');
       }
       notifyListeners();
       for (final ws in _clients.toList()) {
@@ -1157,7 +1164,7 @@ class HostService extends ChangeNotifier {
         }
       });
     } on SocketException catch (e) {
-      _log('صوت UDP: $e');
+      _log('UDP audio: $e');
     }
   }
 
@@ -1273,7 +1280,10 @@ class HostService extends ChangeNotifier {
     bool wifi(NetworkInterface i) =>
         i.name.startsWith('wlan') || i.name.startsWith('swlan');
     return [
-      for (final i in [...interfaces.where(wifi), ...interfaces.where((i) => !wifi(i))])
+      for (final i in [
+        ...interfaces.where(wifi),
+        ...interfaces.where((i) => !wifi(i)),
+      ])
         for (final a in i.addresses)
           if (!a.isLoopback) a.address,
     ];
