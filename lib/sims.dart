@@ -34,7 +34,7 @@ class Sim {
   /// "الخط 1 · Vodafone"
   String get label {
     final carrierName = name.isNotEmpty ? name : carrier;
-    return carrierName.isEmpty ? 'الخط $badge' : 'الخط $badge · $carrierName';
+    return carrierName.isEmpty ? 'Line $badge' : 'Line $badge · $carrierName';
   }
 
   Map<String, Object?> toJson() => {
