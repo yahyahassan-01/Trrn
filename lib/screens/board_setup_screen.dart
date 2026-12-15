@@ -45,7 +45,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
         final theme = Theme.of(context);
         final scheme = theme.colorScheme;
         return Scaffold(
-          appBar: AppBar(title: const Text('إعداد البوردة')),
+          appBar: AppBar(title: const Text('Board setup')),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
@@ -60,32 +60,32 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
                   ),
                   title: Text(
                     board.cableUp
-                        ? 'البوردة متوصلة بالكابل'
+                        ? 'Board connected by cable'
                         : board.found
-                        ? 'لقيت البوردة على الواي فاي'
+                        ? 'Found the board on Wi-Fi'
                         : board.btPaired
-                        ? 'بكلّم البوردة بالبلوتوث'
-                        : 'بدوّر على البوردة...',
+                        ? 'Talking to the board over Bluetooth'
+                        : 'Looking for the board…',
                   ),
                   subtitle: Text(
                     board.found
                         ? [
-                            if (board.wifi.isNotEmpty) 'واي فاي: ${board.wifi}',
+                            if (board.wifi.isNotEmpty) 'Wi-Fi: ${board.wifi}',
                             if (board.ip.isNotEmpty) board.ip,
                             if (board.firmware.isNotEmpty)
-                              'نسخة ${board.firmware}',
+                              'Version ${board.firmware}',
                           ].join(' · ')
                         : board.btPaired
-                        ? 'البوردة مش على شبكة التليفون ده دلوقتي، فبكلّمها بالبلوتوث: '
-                              'تقدر تختار لها شبكة من تحت.'
+                        ? "The board is not on this phone's network right now, so I am talking to it over Bluetooth: "
+                              'You can pick a network for it below.'
                               '${board.firmware.isEmpty ? '' : ' · نسخة ${board.firmware}'}'
-                        : 'اربط البوردة بالبلوتوث الأول (خطوة ١)، أو شغّل الـhotspot على '
-                              'التليفون ده باسم Trrn وباسورد trrn12345.',
+                        : 'Pair the board over Bluetooth first (step 1), or turn on the hotspot on '
+                              'this phone named Trrn with password trrn12345.',
                   ),
                 ),
               ),
               const SizedBox(height: 24),
-              _Header('١. البلوتوث'),
+              _Header('1. Bluetooth'),
               Card.outlined(
                 child: Column(
                   children: [
@@ -99,13 +99,13 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
                             : null,
                       ),
                       title: Text(switch (board.bluetooth) {
-                        'connected' => 'مربوطة بالتليفون ده',
-                        'known' => 'متسجلة بس مش متوصلة دلوقتي',
-                        _ => 'لسه مش مربوطة',
+                        'connected' => 'Paired with this phone',
+                        'known' => 'Saved but not connected now',
+                        _ => 'Not paired yet',
                       }),
                       subtitle: const Text(
-                        'من إعدادات البلوتوث اختار "Trrn Bridge" واعمل ربط، ولو سأل عن '
-                        'المكالمات أو جهات الاتصال وافق.',
+                        'In Bluetooth settings pick "Trrn Bridge" and pair, and if it asks about '
+                        'calls or contacts, allow it.',
                       ),
                     ),
                     Padding(
@@ -116,7 +116,7 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
                           onPressed: () =>
                               _methods.invokeMethod('openBluetoothSettings'),
                           icon: const Icon(Icons.settings_bluetooth),
-                          label: const Text('افتح إعدادات البلوتوث'),
+                          label: const Text('Open Bluetooth settings'),
                         ),
                       ),
                     ),
@@ -124,19 +124,19 @@ class _BoardSetupScreenState extends State<BoardSetupScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              _Header('٢. إعادة تشغيل'),
+              _Header('2. Restart'),
               Card.outlined(
                 child: ListTile(
                   leading: const Icon(Icons.restart_alt),
-                  title: const Text('إعادة تشغيل البوردة'),
+                  title: const Text('Restart the board'),
                   trailing: OutlinedButton(
                     onPressed: board.reachable ? _reboot : null,
-                    child: const Text('ريستارت'),
+                    child: const Text('Restart'),
                   ),
                 ),
               ),
               const SizedBox(height: 24),
-              _Header('٣. تحديث البوردة'),
+              _Header('3. Update the board'),
               _UpdateCard(host: host),
               if (_result != null) ...[
                 const SizedBox(height: 16),
@@ -175,8 +175,8 @@ class _UpdateCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'على البوردة: ${current.isEmpty ? '—' : current}'
-                    '   ·   مع التطبيق: ${latest.isEmpty ? '—' : latest}',
+                    "On the board: ${current.isEmpty ? '—' : current}"
+                    "   ·   In the app: ${latest.isEmpty ? '—' : latest}",
                   ),
                 ),
               ],
@@ -189,7 +189,7 @@ class _UpdateCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 up.state == 'sending'
-                    ? '${up.message} ${(up.progress * 100).round()}٪'
+                    ? '${up.message} ${(up.progress * 100).round()}%'
                     : up.message,
               ),
             ] else if (up.state == 'done' || up.state == 'failed') ...[
@@ -209,7 +209,9 @@ class _UpdateCard extends StatelessWidget {
               ),
             ] else if (inCall) ...[
               const SizedBox(height: 8),
-              const Text('فيه مكالمة شغالة على البوردة، التحديث بعد ما تخلص.'),
+              const Text(
+                'A call is running on the board; update after it ends.',
+              ),
             ],
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -222,7 +224,9 @@ class _UpdateCard extends StatelessWidget {
                   ? () => up.update(board)
                   : null,
               icon: const Icon(Icons.download),
-              label: Text(upToDate ? 'البوردة على آخر نسخة' : 'حدّث البوردة'),
+              label: Text(
+                upToDate ? 'The board is up to date' : 'Update the board',
+              ),
             ),
           ],
         ),
@@ -261,13 +265,13 @@ class _ResultCard extends StatelessWidget {
     final waiting = reply.isEmpty;
     final ok = reply == 'OK';
     final text = waiting
-        ? 'بعتّ للبوردة، مستني ردها...'
+        ? 'Sent to the board, waiting for its reply…'
         : ok
         ? (kind == 'wifi'
-              ? 'البوردة حفظت الشبكة وهتعمل ريستارت وتدخل عليها. لو الشبكة دي مش هي '
-                    'اللي التليفون ده عليها، البوردة هتختفي من هنا لحد ما يبقوا على نفس الشبكة.'
-              : 'البوردة بتعمل ريستارت، هترجع تظهر خلال ثواني.')
-        : 'البوردة رفضت: $reply';
+              ? 'The board saved the network and will restart onto it. If this is not the '
+                    'network this phone is on, the board will disappear from here until they match.'
+              : 'The board is restarting; it will show up again in seconds.')
+        : 'The board refused: $reply';
     return Card.filled(
       color: waiting
           ? scheme.surfaceContainerHighest
