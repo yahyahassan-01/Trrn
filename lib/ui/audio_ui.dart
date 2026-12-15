@@ -28,8 +28,8 @@ Future<String?> pickAudioMethod(BuildContext context, ClientService client) {
     return showCupertinoModalPopup<String>(
       context: context,
       builder: (context) => CupertinoActionSheet(
-        title: const Text('طريقة الصوت'),
-        message: const Text('إزاي صوت المكالمة يوصل بين التليفونين'),
+        title: const Text('Audio method'),
+        message: const Text('How call audio travels between the phones'),
         actions: [
           for (final c in AudioChoice.all)
             CupertinoActionSheetAction(
@@ -64,7 +64,7 @@ Future<String?> pickAudioMethod(BuildContext context, ClientService client) {
         ],
         cancelButton: CupertinoActionSheetAction(
           onPressed: () => Navigator.pop(context),
-          child: const Text('إلغاء'),
+          child: const Text('Cancel'),
         ),
       ),
     );
@@ -87,7 +87,7 @@ Future<String?> pickAudioMethod(BuildContext context, ClientService client) {
               children: [
                 ListTile(
                   title: Text(
-                    'طريقة الصوت',
+                    'Audio method',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
