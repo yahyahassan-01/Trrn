@@ -44,30 +44,30 @@ class AudioChoice {
   static const all = [
     AudioChoice(
       'root',
-      'وضع Root',
+      'Root mode',
       Icons.admin_panel_settings_outlined,
-      'صوت المكالمة في الاتجاهين من تليفون الخط مباشرة بصلاحية الروت '
-          '(تسمع المتصل على تليفونك التاني، ولو الجهاز بيدعم Telephony TX صوتك يوصل للمكالمة كمان)، '
-          'مع لوحة الأرقام والكتم والانتظار بدون هاردوير إضافي.\n\n'
-          'محتاج تليفون عليه روت (Magisk أو KernelSU).',
+      'Two-way call audio straight from the SIM phone with root '
+          '(you hear the caller on your other phone, and if the device supports Telephony TX your voice reaches the call too), '
+          'with keypad, mute and hold and no extra hardware.\n\n'
+          'Needs a rooted phone (Magisk or KernelSU).',
     ),
     AudioChoice(
       'shizuku',
-      'وضع Shizuku',
+      'Shizuku mode',
       Icons.shield_outlined,
-      'صوت المكالمة من تليفون الخط من غير روت ومن غير هاردوير، '
-          'عن طريق تطبيق Shizuku (أو Shizuku Next) اللي بيدّي Trrn صلاحية adb.\n\n'
-          'نزّل Shizuku وشغّله (Wireless debugging أو كابل)، وبعدين اسمح لـ Trrn فيه. '
-          'على سامسونج اقفل "حظر USB وهو مقفول" عشان Shizuku ما يقفش لما الشاشة تتقفل.\n\n'
-          'إن صوتك يدخل المكالمة بيعتمد على التليفون نفسه، ولسه بنجربه.',
+      'Call audio from the SIM phone with no root and no hardware, '
+          'through Shizuku (or Shizuku Next), which gives Trrn adb rights.\n\n'
+          'Install Shizuku and start it (wireless debugging or cable), then allow Trrn in it. '
+          'On Samsung turn off "Block USB while locked" so Shizuku does not stop when the screen locks.\n\n'
+          'Whether your voice reaches the call depends on the phone itself, and we are still testing it.',
     ),
     AudioChoice(
       'board',
-      'وضع ESP',
+      'ESP mode',
       Icons.memory_outlined,
-      'بوردة ESP32 بتتوصل بتليفون الخط كأنها سماعة بلوتوث (HFP)، '
-          'فصوت المكالمة بيعدّي عليها في الاتجاهين وتليفون الخط بيفضل ساكت.\n\n'
-          'تقدر توصّلها بكابل OTG أو واي فاي، وتقدر تظبطها وتحدّثها من "إعداد بوردة ESP".',
+      'An ESP32 board connects to the SIM phone as a Bluetooth headset (HFP), '
+          'so call audio passes through it both ways and the SIM phone stays silent.\n\n'
+          'You can connect it over OTG or Wi-Fi, and set it up and update it from "ESP board setup".',
     ),
   ];
 
@@ -82,25 +82,26 @@ class AudioChoice {
   ]) => switch (value) {
     'root' =>
       !root
-          ? 'مفيش روت، أو Trrn مش واخد صلاحية روت (Magisk / KernelSU)'
+          ? 'No root, or Trrn has no root permission (Magisk / KernelSU)'
           : rootGranted && rootTelephonyTx
-          ? 'جاهز · الصوت في الاتجاهين'
+          ? 'Ready · two-way audio'
           : rootGranted
-          ? 'الروت شغال · استماع فقط (جرب أثناء مكالمة لفحص Telephony TX)'
-          : 'متاح · اضغط تجهيز واختبار الروت',
+          ? 'Root works · listen only (try during a call to test Telephony TX)'
+          : 'Available · tap to set up and test root',
     'shizuku' => switch (shizuku) {
-      'ready' => 'جاهز · Shizuku شغال وTrrn مسموحله',
-      'no_permission' => 'Shizuku شغال · اسمح لـ Trrn فيه',
-      'not_running' => 'Shizuku متسطّب بس مش شغال · شغّله من التطبيق بتاعه',
-      'too_old' => 'نسخة Shizuku قديمة · حدّثها',
-      _ => 'Shizuku مش متسطّب',
+      'ready' => 'Ready · Shizuku is running and allows Trrn',
+      'no_permission' => 'Shizuku is running · allow Trrn in it',
+      'not_running' =>
+        'Shizuku is installed but not running · start it from its app',
+      'too_old' => 'Shizuku is out of date · update it',
+      _ => 'Shizuku is not installed',
     },
     'board' =>
       !board.found
-          ? 'بانتظار توصيل البوردة (افتح إعداد بوردة ESP)'
+          ? 'Waiting for the board (open ESP board setup)'
           : board.bluetooth == 'connected'
-          ? 'جاهزة · الصوت في الاتجاهين'
-          : 'البوردة متوصلة · اربطها بالبلوتوث من إعداد ESP',
+          ? 'Ready · two-way audio'
+          : 'Board connected · pair it over Bluetooth from ESP setup',
     _ => '',
   };
 
