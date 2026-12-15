@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../client_service.dart';
 import '../messages.dart';
 import 'glass.dart';
+import 'glass_android.dart';
 import 'sim_ui.dart';
 
 /// Initials for an avatar: the first letters of up to two words of a name,
@@ -258,6 +259,7 @@ class _MaterialThreads extends StatelessWidget {
     final threads = client.messages.threads;
     final inset = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
+      backgroundColor: Colors.transparent,
       floatingActionButton: Padding(
         padding: EdgeInsets.only(bottom: inset),
         child: FloatingActionButton.extended(
@@ -286,7 +288,8 @@ class _MaterialThreads extends StatelessWidget {
                     child: const Icon(Icons.visibility_off_outlined),
                   ),
                   onDismissed: (_) => client.hideThread(t.threadId),
-                  child: ListTile(
+                  child: GlassTile(
+                    margin: const EdgeInsets.symmetric(vertical: 3),
                     leading: CircleAvatar(
                       child: initials.isEmpty
                           ? const Icon(Icons.person)
