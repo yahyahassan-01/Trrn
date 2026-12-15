@@ -272,21 +272,32 @@ class CallAudioBridge(private val context: Context, messenger: BinaryMessenger) 
             logLine("Call control: already bound")
             return done(true)
         }
+        val sdk = Build.VERSION.SDK_INT
         logLine(
-            "Call control: Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), " +
-                "registering over $method"
+            "Call control: Android ${Build.VERSION.RELEASE} (SDK $sdk), registering over $method"
         )
-        // Two separate commands. The app-op is best effort: older Androids do
-        // not know MANAGE_ONGOING_CALLS at all, and a rejected name there must
-        // not stop the Telecom registration that actually matters.
-        val appOp = "appops set ${context.packageName} MANAGE_ONGOING_CALLS allow"
         val telecom = "cmd telecom add-or-remove-call-companion-app ${context.packageName} 1"
+        // MANAGE_ONGOING_CALLS only exists from Android 12. Below that Telecom
+        // binds the companion without any app-op, so running the command there
+        // would only fail and take the chain with it.
+        if (sdk < 31) {
+            registerCompanion(method, telecom, done)
+            return
+        }
+        // Two separate commands: the app-op first, then the Telecom registration
+        // that actually matters, each with its own exit code in the log.
+        val appOp = "appops set ${context.packageName} MANAGE_ONGOING_CALLS allow"
         shellFor(method, appOp) { code, output ->
             logLine("Call control: app-op exit $code${detail(output)}")
-            shellFor(method, telecom) { tcode, toutput ->
-                logLine("Call control: telecom exit $tcode${detail(toutput)}")
-                done(tcode == 0)
-            }
+            registerCompanion(method, telecom, done)
+        }
+    }
+
+    /** Runs the Telecom companion command, the one that has to succeed. */
+    private fun registerCompanion(method: String, telecom: String, done: (Boolean) -> Unit) {
+        shellFor(method, telecom) { code, output ->
+            logLine("Call control: telecom exit $code${detail(output)}")
+            done(code == 0)
         }
     }
 
