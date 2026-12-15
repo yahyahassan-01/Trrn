@@ -50,16 +50,16 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
-            appBar: AppBar(title: const Text('تسجيلات المكالمات')),
+            appBar: AppBar(title: const Text('Call recordings')),
             body: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
                 Card.outlined(
                   child: SwitchListTile(
                     secondary: const Icon(Icons.fiber_manual_record_outlined),
-                    title: const Text('تسجيل المكالمات تلقائياً'),
+                    title: const Text('Record calls automatically'),
                     subtitle: const Text(
-                      'يسجل صوت المكالمة في الاتجاهين على التليفون ده أول ما المكالمة تفتح',
+                      'Records both sides on this phone as soon as a call starts',
                     ),
                     value: _recorder.autoRecord,
                     onChanged: _recorder.setAutoRecord,
@@ -69,9 +69,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                 if (items.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 48),
-                    child: Center(
-                      child: Text('مفيش مكالمات متسجلة لسه'),
-                    ),
+                    child: Center(child: Text('No recorded calls yet')),
                   ),
                 for (final rec in items) ...[
                   _RecordingCard(
@@ -117,7 +115,7 @@ class _RecordingCard extends StatelessWidget {
     final pos = active ? recorder.positionMs.clamp(0, dur) : 0;
     final title = rec.name.isNotEmpty
         ? rec.name
-        : (rec.number.isNotEmpty ? rec.number : 'رقم مجهول');
+        : (rec.number.isNotEmpty ? rec.number : 'Unknown');
     final meta = [
       fmtDate(rec.started),
       fmtDuration(dur),
@@ -161,20 +159,17 @@ class _RecordingCard extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        meta,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      Text(meta, style: Theme.of(context).textTheme.bodySmall),
                     ],
                   ),
                 ),
                 IconButton(
-                  tooltip: 'مشاركة',
+                  tooltip: 'Share',
                   icon: const Icon(Icons.share_outlined),
                   onPressed: () => recorder.share(rec),
                 ),
                 IconButton(
-                  tooltip: 'حذف',
+                  tooltip: 'Delete',
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
                     final confirm = await showDialog<bool>(
@@ -182,16 +177,18 @@ class _RecordingCard extends StatelessWidget {
                       builder: (context) => Directionality(
                         textDirection: TextDirection.rtl,
                         child: AlertDialog(
-                          title: const Text('حذف التسجيل؟'),
-                          content: Text('هيمسح تسجيل "$title" نهائياً.'),
+                          title: const Text('Delete recording?'),
+                          content: Text(
+                            'This deletes the recording "$title" for good.',
+                          ),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(context, false),
-                              child: const Text('إلغاء'),
+                              child: const Text('Cancel'),
                             ),
                             FilledButton(
                               onPressed: () => Navigator.pop(context, true),
-                              child: const Text('احذف'),
+                              child: const Text('Delete'),
                             ),
                           ],
                         ),
@@ -205,7 +202,10 @@ class _RecordingCard extends StatelessWidget {
             if (active && dur > 0)
               Row(
                 children: [
-                  Text(fmtDuration(pos), style: Theme.of(context).textTheme.labelSmall),
+                  Text(
+                    fmtDuration(pos),
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
                   Expanded(
                     child: Slider(
                       value: pos.toDouble(),
@@ -213,7 +213,10 @@ class _RecordingCard extends StatelessWidget {
                       onChanged: (v) => recorder.seek(v.round()),
                     ),
                   ),
-                  Text(fmtDuration(dur), style: Theme.of(context).textTheme.labelSmall),
+                  Text(
+                    fmtDuration(dur),
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
                 ],
               ),
           ],
@@ -222,5 +225,5 @@ class _RecordingCard extends StatelessWidget {
     );
   }
 
-  static String _fmtSim(String sim) => sim.isEmpty ? '' : 'الخط $sim';
+  static String _fmtSim(String sim) => sim.isEmpty ? '' : 'Line $sim';
 }
