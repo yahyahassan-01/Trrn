@@ -46,7 +46,7 @@ class _MessagesTabState extends State<MessagesTab> {
             'address': t.address,
             'name': client.nameFor(t.address),
             'initials': initialsOf(client.nameFor(t.address), t.address),
-            'preview': t.outgoing ? 'إنت: ${t.body}' : t.body,
+            'preview': t.outgoing ? 'You: ${t.body}' : t.body,
             'ts': t.time.millisecondsSinceEpoch,
             'unread': client.messages.isUnread(t),
             'sim': client.simBadge(t.subId),
@@ -265,74 +265,84 @@ class _MaterialThreads extends StatelessWidget {
         child: FloatingActionButton.extended(
           onPressed: () => openChat(context, client, compose: true),
           icon: const Icon(Icons.edit_outlined),
-          label: const Text('رسالة جديدة'),
+          label: const Text('New message'),
         ),
       ),
-      body: threads.isEmpty
-          ? const Center(child: Text('مفيش رسايل لسه'))
-          : ListView.builder(
-              padding: EdgeInsets.only(bottom: inset + 88),
-              itemCount: threads.length,
-              itemBuilder: (context, i) {
-                final t = threads[i];
-                final name = client.nameFor(t.address);
-                final unread = client.messages.isUnread(t);
-                final initials = initialsOf(name, t.address);
-                return Dismissible(
-                  key: ValueKey(t.threadId),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                    alignment: AlignmentDirectional.centerEnd,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: const Icon(Icons.visibility_off_outlined),
-                  ),
-                  onDismissed: (_) => client.hideThread(t.threadId),
-                  child: GlassTile(
-                    margin: const EdgeInsets.symmetric(vertical: 3),
-                    leading: CircleAvatar(
-                      child: initials.isEmpty
-                          ? const Icon(Icons.person)
-                          : Text(initials),
-                    ),
-                    title: Text(
-                      [
-                        name,
-                        if (client.simBadge(t.subId).isNotEmpty)
-                          '· ${client.simBadge(t.subId)}',
-                      ].join(' '),
-                      style: unread
-                          ? const TextStyle(fontWeight: FontWeight.bold)
-                          : null,
-                    ),
-                    subtitle: Text(
-                      t.outgoing ? 'إنت: ${t.body}' : t.body,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(_shortTime(t.time)),
-                        if (unread)
-                          Icon(
-                            Icons.circle,
-                            size: 10,
-                            color: Theme.of(context).colorScheme.primary,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          bigTitle(context, 'Messages'),
+          Expanded(
+            child: threads.isEmpty
+                ? const Center(child: Text('No messages yet'))
+                : ListView.builder(
+                    padding: EdgeInsets.only(bottom: inset + 88),
+                    itemCount: threads.length,
+                    itemBuilder: (context, i) {
+                      final t = threads[i];
+                      final name = client.nameFor(t.address);
+                      final unread = client.messages.isUnread(t);
+                      final initials = initialsOf(name, t.address);
+                      return Dismissible(
+                        key: ValueKey(t.threadId),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHigh,
+                          alignment: AlignmentDirectional.centerEnd,
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: const Icon(Icons.visibility_off_outlined),
+                        ),
+                        onDismissed: (_) => client.hideThread(t.threadId),
+                        child: GlassTile(
+                          margin: const EdgeInsets.symmetric(vertical: 3),
+                          leading: CircleAvatar(
+                            child: initials.isEmpty
+                                ? const Icon(Icons.person)
+                                : Text(initials),
                           ),
-                      ],
-                    ),
-                    onTap: () => openChat(
-                      context,
-                      client,
-                      threadId: t.threadId,
-                      address: t.address,
-                    ),
+                          title: Text(
+                            [
+                              name,
+                              if (client.simBadge(t.subId).isNotEmpty)
+                                '· ${client.simBadge(t.subId)}',
+                            ].join(' '),
+                            style: unread
+                                ? const TextStyle(fontWeight: FontWeight.bold)
+                                : null,
+                          ),
+                          subtitle: Text(
+                            t.outgoing ? 'You: ${t.body}' : t.body,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(_shortTime(t.time)),
+                              if (unread)
+                                Icon(
+                                  Icons.circle,
+                                  size: 10,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                            ],
+                          ),
+                          onTap: () => openChat(
+                            context,
+                            client,
+                            threadId: t.threadId,
+                            address: t.address,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -388,7 +398,7 @@ class _ChatPageState extends State<_ChatPage> {
     if (body.trim().isEmpty || _address.isEmpty) return;
     int? subId;
     if (client.askSmsSim) {
-      subId = await pickSim(context, client.sims, 'تبعت من أنهي خط؟');
+      subId = await pickSim(context, client.sims, 'Send from which line?');
       if (subId == null) return;
     }
     client.sendSms(_address, body, subId: subId);
@@ -409,7 +419,7 @@ class _ChatPageState extends State<_ChatPage> {
         final name = _address.isEmpty ? '' : client.nameFor(_address);
         final list = client.messages.messagesFor(client.openThreadId, _address);
         return Scaffold(
-          appBar: AppBar(title: Text(_address.isEmpty ? 'رسالة جديدة' : name)),
+          appBar: AppBar(title: Text(_address.isEmpty ? 'New message' : name)),
           body: Column(
             children: [
               if (_address.isEmpty) ...[
@@ -419,8 +429,8 @@ class _ChatPageState extends State<_ChatPage> {
                     controller: _to,
                     autofocus: true,
                     decoration: const InputDecoration(
-                      prefixText: 'إلى: ',
-                      hintText: 'اسم أو رقم',
+                      prefixText: 'To: ',
+                      hintText: 'Name or number',
                       border: OutlineInputBorder(),
                     ),
                     onChanged: (_) => setState(() {}),
@@ -443,7 +453,7 @@ class _ChatPageState extends State<_ChatPage> {
                       if (i == list.length) {
                         return TextButton(
                           onPressed: client.loadOlder,
-                          child: const Text('رسايل أقدم'),
+                          child: const Text('Older messages'),
                         );
                       }
                       return _bubble(context, list[list.length - 1 - i]);
@@ -464,7 +474,7 @@ class _ChatPageState extends State<_ChatPage> {
                           maxLines: 5,
                           onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
-                            hintText: 'رسالة نصية',
+                            hintText: 'Text message',
                             filled: true,
                             fillColor: scheme.surfaceContainerHigh,
                             border: OutlineInputBorder(
@@ -520,7 +530,7 @@ class _ChatPageState extends State<_ChatPage> {
         if (digits.length >= 3)
           ListTile(
             leading: const Icon(Icons.dialpad),
-            title: Text('إلى $digits', textDirection: TextDirection.ltr),
+            title: Text('To $digits', textDirection: TextDirection.ltr),
             onTap: () => _choose(digits),
           ),
         for (final (name, number) in rows)
@@ -554,7 +564,7 @@ class _ChatPageState extends State<_ChatPage> {
               onLongPress: () {
                 Clipboard.setData(ClipboardData(text: m.body));
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('اتنسخت')));
+                    .showSnackBar(const SnackBar(content: Text('Copied')));
               },
               child: Container(
                 margin: const EdgeInsets.symmetric(vertical: 2),
@@ -579,7 +589,7 @@ class _ChatPageState extends State<_ChatPage> {
             if (otp != null)
               ActionChip(
                 avatar: const Icon(Icons.copy, size: 16),
-                label: Text('نسخ الكود $otp'),
+                label: Text('Copy code $otp'),
                 onPressed: () => Clipboard.setData(ClipboardData(text: otp)),
               ),
             if (m.outgoing && m.status == 'failed')
@@ -588,13 +598,13 @@ class _ChatPageState extends State<_ChatPage> {
                 icon: Icon(Icons.error_outline, color: scheme.error),
                 label: Text(
                   m.error.isEmpty
-                      ? 'ما اتبعتتش · ابعت تاني'
-                      : 'ما اتبعتتش (${m.error}) · ابعت تاني',
+                      ? 'Not sent · send again'
+                      : 'Not sent (${m.error}) · send again',
                   style: TextStyle(color: scheme.error),
                 ),
               )
             else if (m.outgoing && m.status == 'sending')
-              Text('بتتبعت...', style: Theme.of(context).textTheme.labelSmall),
+              Text('Sending…', style: Theme.of(context).textTheme.labelSmall),
           ],
         ),
       ),
