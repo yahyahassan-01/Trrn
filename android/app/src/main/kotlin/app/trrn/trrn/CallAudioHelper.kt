@@ -651,4 +651,16 @@ class CallAudioHelperService() : ICallAudioHelper.Stub() {
         Log.w("TrrnAudio", "run failed: $e")
         -1
     }
+
+    /** The same run, but the first line of the reply is the exit code and the rest is the output. */
+    override fun runForOutput(command: Array<String>): String = try {
+        val process = Runtime.getRuntime().exec(command)
+        val out = process.inputStream.bufferedReader().readText()
+        val err = process.errorStream.bufferedReader().readText()
+        val code = process.waitFor()
+        "$code\n" + (out + err).trim()
+    } catch (e: Exception) {
+        Log.w("TrrnAudio", "run failed: $e")
+        "-1\n${e.message}"
+    }
 }
