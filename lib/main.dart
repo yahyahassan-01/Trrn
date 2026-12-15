@@ -44,16 +44,33 @@ class TrrnApp extends StatelessWidget {
     return MaterialApp(
       title: 'Trrn',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed)),
+      // The app's own strings are English, so it lays out left to right.
+      builder: (context, child) =>
+          Directionality(textDirection: TextDirection.ltr, child: child!),
+      // English only: do not follow the phone's language.
+      locale: const Locale('en'),
+      supportedLocales: const [Locale('en')],
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: seed),
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: _FastPageTransition(),
+            TargetPlatform.iOS: _FastPageTransition(),
+          },
+        ),
+      ),
       darkTheme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: seed,
           brightness: Brightness.dark,
         ),
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: _FastPageTransition(),
+            TargetPlatform.iOS: _FastPageTransition(),
+          },
+        ),
       ),
-      // The UI is Arabic, so lay it out right to left.
-      builder: (context, child) =>
-          Directionality(textDirection: TextDirection.rtl, child: child!),
       home: const RoleGate(),
     );
   }
@@ -119,21 +136,24 @@ class _RoleGateState extends State<RoleGate> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
-              const Text('التليفون ده هيعمل إيه؟', textAlign: TextAlign.center),
+              const Text(
+                'What should this phone do?',
+                textAlign: TextAlign.center,
+              ),
               const Spacer(),
               _RoleCard(
                 icon: Icons.sim_card,
-                title: 'تليفون الخط',
-                subtitle: 'التليفون اللي فيه الشريحة. بيستقبل المكالمات والرسايل ويبعتها لتليفونك.',
+                title: 'SIM phone',
+                subtitle: 'The phone with the SIM. It takes the calls and messages and sends them to your phone.',
                 enabled: Platform.isAndroid,
-                disabledNote: 'تليفون الخط لازم يكون أندرويد؛ الآيفون بيشتغل كـ "تليفوني اللي معايا".',
+                disabledNote: 'The SIM phone has to be Android; an iPhone works as "my phone".',
                 onTap: () => _setRole('host'),
               ),
               const SizedBox(height: 16),
               _RoleCard(
                 icon: Platform.isIOS ? Icons.phone_iphone : Icons.phone_android,
-                title: 'تليفوني اللي معايا',
-                subtitle: 'بيوصّلك مكالمات ورسايل تليفون الخط على الآيفون أو الأندرويد.',
+                title: 'My phone',
+                subtitle: "Brings the SIM phone's calls and messages to your iPhone or Android.",
                 enabled: true,
                 onTap: () => _setRole('client'),
               ),
@@ -174,6 +194,30 @@ class _RoleCard extends StatelessWidget {
         subtitle: Text(enabled ? subtitle : (disabledNote ?? subtitle)),
         onTap: enabled ? onTap : null,
       ),
+    );
+  }
+}
+
+/// A quick fade instead of the platform's longer page animation: the screen
+/// is fully in place in about the first half of the route's duration, so
+/// moving between screens reads as immediate.
+class _FastPageTransition extends PageTransitionsBuilder {
+  const _FastPageTransition();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return FadeTransition(
+      opacity: CurvedAnimation(
+        parent: animation,
+        curve: const Interval(0, 0.5, curve: Curves.easeOut),
+      ),
+      child: child,
     );
   }
 }
