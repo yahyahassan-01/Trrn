@@ -977,15 +977,23 @@ class HostService extends ChangeNotifier {
     } on PlatformException catch (e) {
       _log('Headset handover: ${e.message}');
     }
-    await Future<void>.delayed(const Duration(seconds: 3));
-    try {
-      final state = await _methods.invokeMethod<String>('headsetInfo', {
-        'name': btHeadsetName,
-      });
-      _log('Headset handover: SIM phone says $state');
-    } on PlatformException catch (e) {
-      _log('Headset handover: ${e.message}');
+    // The headset has just been let go by the other phone, so give it time to
+    // come back and show each second of the wait in the log.
+    for (var second = 1; second <= 15; second++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      try {
+        final state =
+            await _methods.invokeMethod<String>('headsetInfo', {
+              'name': btHeadsetName,
+            }) ??
+            '';
+        _log('Headset handover: ${second}s — $state');
+        if (state.startsWith('connected to')) return;
+      } on PlatformException catch (e) {
+        _log('Headset handover: ${second}s — ${e.message}');
+      }
     }
+    _log('Headset handover: gave up after 15s, the headset did not come back');
   }
 
   void _handoverEnded() {
