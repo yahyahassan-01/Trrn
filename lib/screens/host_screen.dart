@@ -615,6 +615,35 @@ class _AudioMethodCard extends StatelessWidget {
   const _AudioMethodCard({required this.host});
   final HostService host;
 
+  /// Lets him type the part of the headset's Bluetooth name to look for.
+  Future<void> _editHeadset(BuildContext context) async {
+    final text = TextEditingController(text: host.btHeadsetName);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Headset name'),
+        content: TextField(
+          controller: text,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'Part of the name, e.g. Choice',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, text.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (name != null) await host.setBtHeadsetName(name);
+  }
+
   void _info(BuildContext context, AudioChoice choice) {
     showDialog<void>(
       context: context,
@@ -697,6 +726,22 @@ class _AudioMethodCard extends StatelessWidget {
               },
             ),
           ],
+          const Divider(height: 1),
+          SwitchListTile(
+            title: const Text('Hand the headset over on calls'),
+            subtitle: const Text(
+              'Drops the Bluetooth headset from the other phone and connects it here when a call rings.',
+            ),
+            value: host.btHandover,
+            onChanged: (v) => host.setBtHandover(v),
+          ),
+          ListTile(
+            enabled: host.btHandover,
+            title: const Text('Headset name'),
+            subtitle: Text(host.btHeadsetName),
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: host.btHandover ? () => _editHeadset(context) : null,
+          ),
           if (host.rootAvailable && host.audioMethod == 'root') ...[
             const Divider(height: 1),
             Padding(
