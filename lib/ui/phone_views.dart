@@ -19,22 +19,74 @@ Future<void> hideNativeKeyboard() async {
   }
 }
 
+/// The keys a name is typed on: "ali" is 254, so typing 254 finds Ali. Only
+/// a-z count; Arabic names and spaces are skipped.
+const _t9 = '22233344455566677778889999';
+
+String keypadDigits(String name) {
+  final out = StringBuffer();
+  for (final unit in name.toLowerCase().codeUnits) {
+    if (unit >= 97 && unit <= 122) out.write(_t9[unit - 97]);
+  }
+  return out.toString();
+}
+
+String plainDigits(String number) => number.replaceAll(RegExp(r'\D'), '');
+
+/// The contacts a typed number points at, number matches first: those whose
+/// number holds the typed digits, then those whose name is typed with them.
+/// Two digits are needed before anything is listed, so one digit does not
+/// list half the phone book.
+List<Contact> contactsFor(List<Contact> contacts, String typed) {
+  final digits = plainDigits(typed);
+  if (digits.length < 2) return const [];
+  final byNumber = <Contact>[];
+  final byName = <Contact>[];
+  for (final c in contacts) {
+    if (c.numbers.isEmpty) continue;
+    if (c.numbers.any((n) => plainDigits(n).contains(digits))) {
+      byNumber.add(c);
+    } else if (keypadDigits(c.name).contains(digits)) {
+      byName.add(c);
+    }
+  }
+  return [...byNumber, ...byName];
+}
+
+/// The contact's number the typed digits point at, or its first number.
+String numberFor(Contact c, String typed) {
+  final digits = plainDigits(typed);
+  for (final n in c.numbers) {
+    if (digits.isNotEmpty && plainDigits(n).contains(digits)) return n;
+  }
+  return c.numbers.isEmpty ? '' : c.numbers.first;
+}
+
 /// The dial pad. On iOS it is the native SwiftUI keypad with Liquid Glass
 /// keys (KeypadView in ios/Runner/AppDelegate.swift); on Android a Material
 /// keypad. Like the iPhone, the call button with no number typed fills in
 /// [redial], the last number called, with its name ([redialName]) under it;
-/// a second press calls it.
+/// a second press calls it. On Android the contacts the typed digits match
+/// are listed under the number, so a call is one tap away.
 class PhoneKeypad extends StatefulWidget {
   const PhoneKeypad({
     super.key,
     required this.enabled,
+    required this.contacts,
     required this.onDial,
+    required this.onMessage,
     this.redial = '',
     this.redialName = '',
   });
 
   final bool enabled;
+
+  /// Every contact from both phones, searched as the number is typed.
+  final List<Contact> contacts;
   final ValueChanged<String> onDial;
+
+  /// Opens a message to a number, from a matching contact's row.
+  final ValueChanged<String> onMessage;
   final String redial;
 
   /// The name for [redial] per the caller-name rule; the number itself when
@@ -116,8 +168,47 @@ class _PhoneKeypadState extends State<PhoneKeypad> {
       ? widget.redialName
       : '';
 
+  /// The contacts the typed number matches, under it: tap one to call it,
+  /// or its message button to write to it.
+  Widget _matchList(BuildContext context, List<Contact> matches) {
+    final text = Theme.of(context).textTheme;
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      itemCount: matches.length,
+      itemBuilder: (context, i) {
+        final c = matches[i];
+        final number = numberFor(c, _number);
+        final name = c.name.isEmpty ? number : c.name;
+        final initial = name.isEmpty ? '#' : name.substring(0, 1).toUpperCase();
+        return GlassTile(
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          radius: 18,
+          enabled: widget.enabled,
+          leading: CircleAvatar(child: Text(initial)),
+          title: Text(
+            name,
+            textDirection: TextDirection.rtl,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleSmall,
+          ),
+          subtitle: name == number
+              ? null
+              : Text(number, textDirection: TextDirection.ltr),
+          trailing: IconButton(
+            tooltip: 'Send message',
+            icon: const Icon(Icons.sms_outlined, size: 20),
+            onPressed: widget.enabled ? () => widget.onMessage(number) : null,
+          ),
+          onTap: () => widget.onDial(number),
+        );
+      },
+    );
+  }
+
   Widget _materialKeypad(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final matches = contactsFor(widget.contacts, _number);
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Column(
@@ -151,7 +242,10 @@ class _PhoneKeypadState extends State<PhoneKeypad> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const Spacer(),
+                  if (matches.isEmpty)
+                    const Spacer()
+                  else
+                    Expanded(flex: 3, child: _matchList(context, matches)),
                   for (var row = 0; row < 4; row++)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -258,11 +352,15 @@ class ContactsList extends StatefulWidget {
     required this.contacts,
     required this.enabled,
     required this.onDial,
+    required this.onMessage,
   });
 
   final List<Contact> contacts;
   final bool enabled;
   final ValueChanged<String> onDial;
+
+  /// Opens a message to a number (the tapped contact's Send message).
+  final ValueChanged<String> onMessage;
 
   @override
   State<ContactsList> createState() => _ContactsListState();
@@ -392,42 +490,68 @@ class _ContactsListState extends State<ContactsList> {
     );
   }
 
-  /// Offers the contact's numbers in a menu opened from the tapped row
-  /// ([tile] is its context): below it, or above it near the bottom.
+  /// Offers what to do with the tapped contact ([tile] is its context): a
+  /// sheet with Call and Send message on each of its numbers.
   Future<void> _pick(BuildContext tile, Contact c) async {
-    final row = tile.findRenderObject()! as RenderBox;
-    final overlay = Overlay.of(tile).context.findRenderObject()! as RenderBox;
-    final rect = Rect.fromPoints(
-      row.localToGlobal(Offset.zero, ancestor: overlay),
-      row.localToGlobal(row.size.bottomRight(Offset.zero), ancestor: overlay),
-    );
-    final number = await showMenu<String>(
+    final picked = await showModalBottomSheet<(String, String)>(
       context: tile,
-      position: RelativeRect.fromRect(rect, Offset.zero & overlay.size),
-      items: [
-        PopupMenuItem<String>(
-          enabled: false,
-          child: Text(
-            c.name,
-            textDirection: TextDirection.rtl,
-            style: Theme.of(tile).textTheme.titleMedium,
-          ),
-        ),
-        for (final n in c.numbers)
-          PopupMenuItem<String>(
-            value: n,
-            enabled: widget.enabled,
-            child: Row(
-              children: [
-                const Icon(Icons.call, size: 20),
-                const SizedBox(width: 12),
-                Text(n, textDirection: TextDirection.ltr),
-              ],
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      builder: (sheet) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: GlassSurface(
+            radius: 28,
+            padding: EdgeInsets.zero,
+            child: SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    title: Text(
+                      c.name.isEmpty ? 'Contact' : c.name,
+                      textDirection: TextDirection.rtl,
+                      style: Theme.of(sheet).textTheme.titleMedium,
+                    ),
+                  ),
+                  for (final n in c.numbers)
+                    ListTile(
+                      title: Text(n, textDirection: TextDirection.ltr),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Call',
+                            icon: const Icon(Icons.call),
+                            onPressed: widget.enabled
+                                ? () => Navigator.pop(sheet, ('call', n))
+                                : null,
+                          ),
+                          IconButton(
+                            tooltip: 'Send message',
+                            icon: const Icon(Icons.sms_outlined),
+                            onPressed: widget.enabled
+                                ? () => Navigator.pop(sheet, ('message', n))
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
-      ],
+        ),
+      ),
     );
-    if (number != null) widget.onDial(number);
+    if (picked == null) return;
+    switch (picked.$1) {
+      case 'call':
+        widget.onDial(picked.$2);
+      case 'message':
+        widget.onMessage(picked.$2);
+    }
   }
 }
 
