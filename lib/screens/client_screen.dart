@@ -134,7 +134,9 @@ class _ClientScreenState extends State<ClientScreen>
   /// A USSD code (like *100#) is run on the SIM phone instead of called.
   Future<void> _dial(String number) async {
     int? subId;
-    if (_client.askCallSim) {
+    // The line picked on this phone wins; ask only when none is picked and
+    // the SIM phone is set to ask.
+    if (_client.askCallSim && _client.callSim <= 0) {
       subId = await pickSim(context, _client.sims, 'Call from which line?');
       if (subId == null) return;
     }
@@ -149,6 +151,58 @@ class _ClientScreenState extends State<ClientScreen>
   /// a keypad match.
   Future<void> _message(String number) async {
     await openChat(context, _client, address: number);
+  }
+
+  /// Picks the line every call goes out on, from the keypad header.
+  Future<void> _pickCallLine(int current) async {
+    if (_client.sims.length < 2) return;
+    final picked = await pickSim(
+      context,
+      _client.sims,
+      'Calls go out on which line?',
+    );
+    if (picked == null || !mounted) return;
+    await _client.setCallSim(picked);
+    if (!mounted) return;
+    final sim = _client.sims.where((s) => s.subId == picked).firstOrNull;
+    unawaited(
+      showToast(
+        context,
+        sim == null ? 'Line set' : 'Calls on line ${sim.badge}',
+      ),
+    );
+  }
+
+  /// Saves a typed number into the SIM phone's own contacts app.
+  Future<void> _saveContact(String number) async {
+    final field = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Save to contacts'),
+        content: TextField(
+          controller: field,
+          autofocus: true,
+          textDirection: TextDirection.rtl,
+          decoration: const InputDecoration(labelText: 'Name'),
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, field.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    field.dispose();
+    if (name == null || !mounted) return;
+    _client.saveContact(name, number);
+    unawaited(showToast(context, 'Saving to the SIM phone…'));
   }
 
   /// Shows the network's answer to a USSD code run on the SIM phone.
@@ -362,6 +416,8 @@ class _ClientScreenState extends State<ClientScreen>
                     _keypadTab => PhoneKeypad(
                       enabled: _client.state == LinkState.connected,
                       contacts: _client.contacts.merged(),
+                      sims: _client.sims,
+                      callSim: _client.callSim,
                       redial: _client.recents.lastDialed,
                       redialName: switch (_client.recents.lastDialedCall) {
                         final c? => _client.nameForCall(c),
@@ -369,6 +425,8 @@ class _ClientScreenState extends State<ClientScreen>
                       },
                       onDial: _dial,
                       onMessage: _message,
+                      onPickSim: _pickCallLine,
+                      onSaveContact: _saveContact,
                     ),
                     _contactsTab => ContactsList(
                       contacts: _client.contacts.merged(),
@@ -657,7 +715,6 @@ class _CallViewState extends State<_CallView> {
           '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
       label = c.held ? '$mmss · hold' : mmss;
     }
-    final speakerActive = c.audioStreaming ? c.localSpeaker : c.speakerOn;
     return GlassBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -731,24 +788,6 @@ class _CallViewState extends State<_CallView> {
                         spacing: 20,
                         runSpacing: 16,
                         children: [
-                          _CallToggle(
-                            icon: c.muted ? Icons.mic_off : Icons.mic,
-                            label: 'Mute',
-                            active: c.muted,
-                            onTap: () => c.setMute(!c.muted),
-                          ),
-                          _CallToggle(
-                            icon: speakerActive
-                                ? Icons.volume_up
-                                : Icons.volume_down,
-                            label: c.audioStreaming
-                                ? 'Speaker'
-                                : 'Line speaker',
-                            active: speakerActive,
-                            onTap: c.audioStreaming
-                                ? c.toggleLocalSpeaker
-                                : c.toggleSpeaker,
-                          ),
                           if (c.controlsAvailable)
                             _CallToggle(
                               icon: Icons.dialpad,
@@ -762,16 +801,6 @@ class _CallViewState extends State<_CallView> {
                               label: 'Hold',
                               active: c.held,
                               onTap: () => c.setHold(!c.held),
-                            ),
-                          if (c.canRecordCall || c.recorder.recording)
-                            _CallToggle(
-                              icon: c.recorder.recording
-                                  ? Icons.stop
-                                  : Icons.fiber_manual_record,
-                              label: c.recorder.recording ? 'Stop' : 'Record',
-                              active: c.recorder.recording,
-                              activeColor: Colors.red,
-                              onTap: c.toggleRecording,
                             ),
                         ],
                       ),
