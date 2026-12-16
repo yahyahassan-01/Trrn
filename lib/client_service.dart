@@ -611,6 +611,9 @@ class ClientService extends ChangeNotifier {
           '${msg['number'] ?? ''}',
           '${msg['phase'] ?? ''}',
         );
+        if (msg['state'] == 'idle') unawaited(_takeHeadsetBack());
+      case TrrnProtocol.btRelease:
+        unawaited(_releaseHeadset('${msg['name'] ?? ''}'));
       case TrrnProtocol.contacts:
         contacts.setHost((msg['list'] as List?) ?? const []);
       case TrrnProtocol.recents:
@@ -885,6 +888,37 @@ class ClientService extends ChangeNotifier {
 
   /// Plays a keypad tone on the call (for menus like 111).
   void sendDtmf(String digit) => _send(TrrnProtocol.dtmf, {'digit': digit});
+
+  /// The headset's name while it is lent to the SIM phone for a call.
+  String _lentHeadset = '';
+
+  /// Drops the Bluetooth headset so the SIM phone can connect it for the call.
+  Future<void> _releaseHeadset(String name) async {
+    _lentHeadset = name;
+    var detail = '';
+    try {
+      final res = await _android.invokeMapMethod<String, Object?>(
+        'headsetDisconnect',
+        {'name': name},
+      );
+      detail = '${res?['detail'] ?? ''}';
+    } on PlatformException catch (e) {
+      detail = '${e.message}';
+    }
+    _send(TrrnProtocol.btReleased, {'detail': detail});
+  }
+
+  /// Takes the headset back once the call is over.
+  Future<void> _takeHeadsetBack() async {
+    final name = _lentHeadset;
+    if (name.isEmpty) return;
+    _lentHeadset = '';
+    try {
+      await _android.invokeMethod<void>('headsetConnect', {'name': name});
+    } on PlatformException {
+      // Nothing to do: the headset reconnects when he picks it up again.
+    }
+  }
 
   void setMute(bool on) {
     if (muted == on) return;
