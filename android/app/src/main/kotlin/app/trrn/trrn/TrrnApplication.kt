@@ -199,6 +199,15 @@ class TrrnApplication : Application() {
                         result.success(null)
                     }
                     "missingPermissions" -> result.success(missingPermissions())
+                    "headsetInfo" -> result.success(
+                        headsetLink.state(call.argument<String>("name") ?: "")
+                    )
+                    "headsetConnect" -> headsetLink.connect(
+                        call.argument<String>("name") ?: ""
+                    ) { ok, detail -> result.success(mapOf("ok" to ok, "detail" to detail)) }
+                    "headsetDisconnect" -> headsetLink.disconnect(
+                        call.argument<String>("name") ?: ""
+                    ) { ok, detail -> result.success(mapOf("ok" to ok, "detail" to detail)) }
                     "startService" -> result.success(TrrnHostService.start(this))
                     "stopService" -> {
                         TrrnHostService.stop(this)
@@ -308,6 +317,15 @@ class TrrnApplication : Application() {
                         result.success(null)
                     }
                     "missingPermissions" -> result.success(missingClientPermissions())
+                    "headsetInfo" -> result.success(
+                        headsetLink.state(call.argument<String>("name") ?: "")
+                    )
+                    "headsetConnect" -> headsetLink.connect(
+                        call.argument<String>("name") ?: ""
+                    ) { ok, detail -> result.success(mapOf("ok" to ok, "detail" to detail)) }
+                    "headsetDisconnect" -> headsetLink.disconnect(
+                        call.argument<String>("name") ?: ""
+                    ) { ok, detail -> result.success(mapOf("ok" to ok, "detail" to detail)) }
                     "requestIgnoreBatteryOptimizations" -> result.success(requestIgnoreBatteryOptimizations())
                     "startService" -> result.success(TrrnClientService.start(this))
                     "stopService" -> {
@@ -574,6 +592,9 @@ class TrrnApplication : Application() {
     }
 
     // MARK: SIMs
+
+    /** Hands the Bluetooth headset between the two phones. */
+    private val headsetLink by lazy { HeadsetLink(this) }
 
     private val subscriptions: SubscriptionManager
         get() = getSystemService(SubscriptionManager::class.java)
