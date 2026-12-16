@@ -497,6 +497,8 @@ class HostService extends ChangeNotifier {
         };
         _dialed = '${msg['number'] ?? ''}';
         _relayed = true;
+        // The call is about to ring out, so move the headset here first.
+        if (btHandover) _handoverToThisPhone();
       case TrrnProtocol.ussd:
         await _runUssd(ws, msg);
         return;
