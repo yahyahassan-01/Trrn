@@ -60,6 +60,8 @@ class TrrnProtocol {
   static const String controls = 'controls';
   // {name}: drop the Bluetooth headset so the SIM phone can take it for the call.
   static const String btRelease = 'bt_release';
+  static const String btToggle = 'bt_toggle';
+  static const String btCycle = 'bt_cycle';
 
   // Binary WebSocket frames carry call audio: one type byte, then 16 kHz
   // mono PCM16 (20 ms = 640 bytes).
