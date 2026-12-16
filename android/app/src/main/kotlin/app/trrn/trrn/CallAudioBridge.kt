@@ -88,6 +88,15 @@ class CallAudioBridge(private val context: Context, messenger: BinaryMessenger) 
                     callScreen(call.argument<Boolean>("show") ?: false, call.argument<String>("number") ?: "")
                     result.success(null)
                 }
+                "bluetooth" -> {
+                    // svc is the shell's own Bluetooth switch: no dialog, and
+                    // no target-API restriction like BluetoothAdapter.enable().
+                    val on = call.argument<Boolean>("on") ?: false
+                    val verb = if (on) "enable" else "disable"
+                    runShizukuOutput(arrayOf("sh", "-c", "svc bluetooth $verb")) { code, out ->
+                        result.success(mapOf("code" to code, "out" to out))
+                    }
+                }
                 "enableCompanion" -> {
                     // The user service can connect more than once; reply only once.
                     val replied = java.util.concurrent.atomic.AtomicBoolean(false)
