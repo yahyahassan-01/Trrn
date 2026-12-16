@@ -553,6 +553,9 @@ class HostService extends ChangeNotifier {
       case TrrnProtocol.contactsGet:
         await _sendContacts(ws);
         return;
+      case TrrnProtocol.saveContact:
+        await _saveContact(msg);
+        return;
       case TrrnProtocol.recentsGet:
         await _sendRecents(ws);
         return;
@@ -833,6 +836,37 @@ class HostService extends ChangeNotifier {
       ws.add(TrrnProtocol.encode(TrrnProtocol.contacts, {'list': list}));
     } on PlatformException catch (e) {
       _log('Names: ${e.message}');
+    }
+  }
+
+  /// Saves a number the carried phone sent into this phone's own contacts
+  /// app, then sends the new list back so the name shows at once.
+  Future<void> _saveContact(Map<String, Object?> msg) async {
+    final name = '${msg['name'] ?? ''}';
+    final number = '${msg['number'] ?? ''}';
+    var ok = false;
+    try {
+      ok =
+          await _methods.invokeMethod<bool>('saveContact', {
+            'name': name,
+            'number': number,
+          }) ??
+          false;
+    } on PlatformException catch (e) {
+      _log('Contacts: ${e.message}');
+    }
+    _log(
+      ok ? 'Contacts: saved $name' : 'Contacts: could not save $name ($number)',
+    );
+    for (final ws in _clients.toList()) {
+      ws.add(
+        TrrnProtocol.encode(TrrnProtocol.result, {
+          'cmd': 'save_contact',
+          'ok': ok,
+          if (!ok) 'error': 'failed',
+        }),
+      );
+      if (ok) await _sendContacts(ws);
     }
   }
 
