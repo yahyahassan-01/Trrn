@@ -576,6 +576,12 @@ class ClientService extends ChangeNotifier {
         callSubId = (msg['subId'] as num?)?.toInt() ?? -1;
         _syncAndroidService();
         _applyCall(msg['call'], '${msg['number'] ?? ''}');
+        // The link came back while a call is ringing and this phone still
+        // holds the headset: let go of it now, without waiting to be asked.
+        final owed = msg['btRelease'];
+        if (owed is String && owed.isNotEmpty && owed != _lentHeadset) {
+          unawaited(_releaseHeadset(owed));
+        }
       case TrrnProtocol.denied:
         state = LinkState.wrongPin;
         _wantConnected = false;
