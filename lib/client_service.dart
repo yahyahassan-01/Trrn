@@ -274,6 +274,9 @@ class ClientService extends ChangeNotifier {
     await refreshPermissions();
   }
 
+  /// Turns the SIM phone's Bluetooth off and on again, through Shizuku there.
+  void cycleSimBluetooth() => _send(TrrnProtocol.btCycle, {});
+
   /// Asks Android to stop freezing Trrn (the link dies when it does).
   Future<void> allowBatteryExemption() async {
     if (!Platform.isAndroid) return;
