@@ -32,6 +32,8 @@ class TrrnProtocol {
   static const String hold = 'hold'; // {on}
   // {threadId, address, before?}: 100 messages older than before (ms).
   static const String threadGet = 'thread_get';
+  // {detail}: the carried phone dropped the headset for a call.
+  static const String btReleased = 'bt_released';
 
   // Host -> client
   static const String welcome = 'welcome'; // {host, battery, call, number}
@@ -56,6 +58,8 @@ class TrrnProtocol {
   static const String audio = 'audio';
   // {available, muted, held, canHold}: in-call controls on the SIM phone
   static const String controls = 'controls';
+  // {name}: drop the Bluetooth headset so the SIM phone can take it for the call.
+  static const String btRelease = 'bt_release';
 
   // Binary WebSocket frames carry call audio: one type byte, then 16 kHz
   // mono PCM16 (20 ms = 640 bytes).
