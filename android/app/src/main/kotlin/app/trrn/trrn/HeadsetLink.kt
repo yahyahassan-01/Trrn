@@ -68,10 +68,23 @@ class HeadsetLink(private val context: Context) {
     }
 
     fun connect(name: String, done: (Boolean, String) -> Unit) =
-        withHeadset(name, done) { headset, device -> headset.connect(device) }
+        withHeadset(name, done) { headset, device -> call(headset, "connect", device) }
 
     fun disconnect(name: String, done: (Boolean, String) -> Unit) =
-        withHeadset(name, done) { headset, device -> headset.disconnect(device) }
+        withHeadset(name, done) { headset, device -> call(headset, "disconnect", device) }
+
+    /**
+     * connect/disconnect on BluetoothHeadset are @SystemApi, so they are not in
+     * the SDK the app compiles against. They are still ordinary public methods
+     * at runtime, so they are called by reflection; if the phone blocks that,
+     * the reply says so instead of pretending it worked.
+     */
+    private fun call(headset: BluetoothHeadset, method: String, device: BluetoothDevice): Boolean = try {
+        val target = headset.javaClass.getMethod(method, BluetoothDevice::class.java)
+        target.invoke(headset, device) as? Boolean ?: false
+    } catch (e: NoSuchMethodException) {
+        throw IllegalStateException("this phone hides BluetoothHeadset.$method")
+    }
 
     private fun withHeadset(
         name: String,
@@ -84,9 +97,9 @@ class HeadsetLink(private val context: Context) {
         if (ready != null) {
             val ok = try {
                 action(ready, device)
-            } catch (e: SecurityException) {
+            } catch (e: Exception) {
                 Log.w(TAG, "headset action refused: $e")
-                false
+                return done(false, "${e.message ?: e}")
             }
             return done(ok, "asked ${device.name}")
         }
@@ -100,9 +113,9 @@ class HeadsetLink(private val context: Context) {
                     proxy = headset
                     val ok = try {
                         action(headset, device)
-                    } catch (e: SecurityException) {
+                    } catch (e: Exception) {
                         Log.w(TAG, "headset action refused: $e")
-                        false
+                        return done(false, "${e.message ?: e}")
                     }
                     done(ok, "asked ${device.name}")
                 }
