@@ -45,6 +45,10 @@ class ClientService extends ChangeNotifier {
   bool appInForeground = true;
   bool localSpeaker = false;
   List<String> missingPermissions = [];
+
+  /// False when Android may freeze this app, which drops the link to the SIM
+  /// phone. True until the phone says otherwise, so no banner on first frame.
+  bool batteryIgnored = true;
   void Function(String address)? onOpenMessages;
 
   /// The network's answer to a USSD code: (code, ok, text). [text] is the
@@ -270,6 +274,17 @@ class ClientService extends ChangeNotifier {
     await refreshPermissions();
   }
 
+  /// Asks Android to stop freezing Trrn (the link dies when it does).
+  Future<void> allowBatteryExemption() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _android.invokeMethod('requestIgnoreBatteryOptimizations');
+    } on PlatformException {
+      // No activity attached right now.
+    }
+    await refreshPermissions();
+  }
+
   Future<void> refreshPermissions() async {
     if (!Platform.isAndroid) return;
     try {
@@ -284,6 +299,11 @@ class ClientService extends ChangeNotifier {
       }
       if (hadMissingContacts && nowHasContacts) {
         contacts.load().then((_) => notifyListeners());
+      }
+      final ignored = await _android.invokeMethod<bool>('batteryIgnored');
+      if (ignored != null && ignored != batteryIgnored) {
+        batteryIgnored = ignored;
+        notifyListeners();
       }
     } on PlatformException {
       // Ignore if called before native init.
