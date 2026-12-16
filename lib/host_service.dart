@@ -441,6 +441,7 @@ class HostService extends ChangeNotifier {
                 'call': _localCall ? 'idle' : (_lastCall?['state'] ?? 'idle'),
                 'number': _lastCall?['number'] ?? '',
                 'subId': _lastCall?['subId'] ?? -1,
+                'btRelease': _pendingBtRelease,
               }),
             );
             _log('Connected: ${_clientNames[ws]}');
@@ -463,7 +464,14 @@ class HostService extends ChangeNotifier {
       },
       onDone: () {
         authTimer.cancel();
-        if (_clients.remove(ws)) _log('Disconnected: ${_clientNames[ws]}');
+        if (_clients.remove(ws)) {
+          final code = ws.closeCode;
+          final why = ws.closeReason ?? '';
+          _log(
+            'Disconnected: ${_clientNames[ws]}'
+            '${code == null ? '' : ' (code $code${why.isEmpty ? '' : ', $why'})'}',
+          );
+        }
         _syncAudio();
         _clientNames.remove(ws);
         notifyListeners();
@@ -482,6 +490,7 @@ class HostService extends ChangeNotifier {
         _log(
           'Headset handover: other phone released it (${msg['detail'] ?? ''})',
         );
+        _pendingBtRelease = null;
         unawaited(_pullHeadsetIn());
         return;
       case TrrnProtocol.answer:
@@ -914,6 +923,10 @@ class HostService extends ChangeNotifier {
 
   Timer? _handoverTimer;
 
+  /// The release the other phone still owes us. Kept until it confirms, so a
+  /// link that drops at ring time still hands the headset over when it returns.
+  String? _pendingBtRelease;
+
   Future<void> setBtHandover(bool on) async {
     btHandover = on;
     final prefs = await SharedPreferences.getInstance();
@@ -936,13 +949,14 @@ class HostService extends ChangeNotifier {
     _log(
       'Headset handover: asking the other phone to release "$btHeadsetName"',
     );
+    _pendingBtRelease = btHeadsetName;
     for (final ws in _clients.toList()) {
       ws.add(
         TrrnProtocol.encode(TrrnProtocol.btRelease, {'name': btHeadsetName}),
       );
     }
     _handoverTimer?.cancel();
-    _handoverTimer = Timer(const Duration(seconds: 4), () {
+    _handoverTimer = Timer(const Duration(seconds: 8), () {
       _log('Headset handover: no answer from the other phone, pulling it in');
       _pullHeadsetIn();
     });
@@ -976,6 +990,7 @@ class HostService extends ChangeNotifier {
 
   void _handoverEnded() {
     _handoverTimer?.cancel();
+    _pendingBtRelease = null;
     if (btHandover) {
       _log('Headset handover: call ended, the other phone takes it back');
     }
