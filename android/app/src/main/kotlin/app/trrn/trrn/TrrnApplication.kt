@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
 import android.content.BroadcastReceiver
+import android.content.ContentProviderOperation
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -85,6 +86,7 @@ class TrrnApplication : Application() {
                 Manifest.permission.READ_CALL_LOG,
                 Manifest.permission.WRITE_CALL_LOG,
                 Manifest.permission.READ_CONTACTS,
+                Manifest.permission.WRITE_CONTACTS,
                 Manifest.permission.CALL_PHONE,
                 Manifest.permission.RECEIVE_SMS,
                 Manifest.permission.SEND_SMS,
@@ -274,6 +276,12 @@ class TrrnApplication : Application() {
                     "setSpeaker" -> result.success(setSpeaker(call.argument<Boolean>("on") ?: false))
                     "battery" -> result.success(batteryLevel())
                     "contacts" -> result.success(contacts())
+                    "saveContact" -> result.success(
+                        saveContact(
+                            call.argument<String>("name") ?: "",
+                            call.argument<String>("number") ?: "",
+                        )
+                    )
                     "recents" -> result.success(recents())
                     "deleteRecents" -> result.success(
                         deleteRecents(call.argument<List<Number>>("ids")?.map { it.toLong() } ?: emptyList())
@@ -1199,6 +1207,45 @@ class TrrnApplication : Application() {
         return byContact.values
             .filter { it.second.isNotEmpty() }
             .map { mapOf("name" to it.first.ifEmpty { it.second.values.first() }, "numbers" to it.second.values.toList()) }
+    }
+
+    /**
+     * Adds a number to this phone's own contacts app, as a local contact: the
+     * carried phone sends it when the user saves a number he typed.
+     */
+    private fun saveContact(name: String, number: String): Boolean {
+        val clean = number.trim()
+        if (clean.isEmpty()) return false
+        if (checkSelfPermission(Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            throw SecurityException("WRITE_CONTACTS not granted")
+        }
+        val ops = ArrayList<ContentProviderOperation>()
+        ops.add(
+            ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+                .build()
+        )
+        val label = name.trim()
+        if (label.isNotEmpty()) {
+            ops.add(
+                ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                    .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                    .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                    .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, label)
+                    .build()
+            )
+        }
+        ops.add(
+            ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, clean)
+                .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+                .build()
+        )
+        val applied = contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
+        return applied.isNotEmpty()
     }
 
     /** The Wi-Fi network this phone is on, when Android tells us (needs location on some versions). */
