@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../protocol.dart';
 import '../recents.dart';
+import '../sims.dart';
 import 'glass.dart';
 import 'glass_android.dart';
 
@@ -73,8 +74,12 @@ class PhoneKeypad extends StatefulWidget {
     super.key,
     required this.enabled,
     required this.contacts,
+    required this.sims,
+    required this.callSim,
     required this.onDial,
     required this.onMessage,
+    required this.onPickSim,
+    required this.onSaveContact,
     this.redial = '',
     this.redialName = '',
   });
@@ -83,10 +88,25 @@ class PhoneKeypad extends StatefulWidget {
 
   /// Every contact from both phones, searched as the number is typed.
   final List<Contact> contacts;
+
+  /// The SIM phone's lines.
+  final List<Sim> sims;
+
+  /// The line every call goes out on, or [SimChoice.system] to let the SIM
+  /// phone decide.
+  final int callSim;
+
   final ValueChanged<String> onDial;
 
   /// Opens a message to a number, from a matching contact's row.
   final ValueChanged<String> onMessage;
+
+  /// Picks the line new calls go out on.
+  final ValueChanged<int> onPickSim;
+
+  /// Saves the typed number to the SIM phone's contacts app.
+  final ValueChanged<String> onSaveContact;
+
   final String redial;
 
   /// The name for [redial] per the caller-name rule; the number itself when
@@ -101,6 +121,10 @@ class _PhoneKeypadState extends State<PhoneKeypad> {
   MethodChannel? _channel;
   String _number = '';
   double _inset = 0;
+
+  /// Whether the keys themselves are on screen; the number, the line and the
+  /// contacts the digits match stay either way.
+  bool _keysOpen = true;
 
   Map<String, Object?> get _params => {
     'enabled': widget.enabled,
@@ -206,6 +230,20 @@ class _PhoneKeypadState extends State<PhoneKeypad> {
     );
   }
 
+  /// The line every call goes out on, for the keypad header: tap to pick
+  /// another one.
+  Widget _lineChip(BuildContext context) {
+    final sim = widget.sims.where((s) => s.subId == widget.callSim).firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: TextButton.icon(
+        onPressed: () => widget.onPickSim(widget.callSim),
+        icon: const Icon(Icons.sim_card_outlined, size: 18),
+        label: Text(sim == null ? 'Line' : 'Line ${sim.badge}'),
+      ),
+    );
+  }
+
   Widget _materialKeypad(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final matches = contactsFor(widget.contacts, _number);
@@ -214,7 +252,18 @@ class _PhoneKeypadState extends State<PhoneKeypad> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          bigTitle(context, 'Phone'),
+          Row(
+            children: [
+              Expanded(child: bigTitle(context, 'Phone')),
+              if (widget.sims.length > 1) _lineChip(context),
+              IconButton(
+                tooltip: _keysOpen ? 'Hide keypad' : 'Show keypad',
+                icon: Icon(_keysOpen ? Icons.keyboard_hide : Icons.dialpad),
+                onPressed: () => setState(() => _keysOpen = !_keysOpen),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
           Expanded(
             child: GlassSurface(
               margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -246,48 +295,60 @@ class _PhoneKeypadState extends State<PhoneKeypad> {
                     const Spacer()
                   else
                     Expanded(flex: 3, child: _matchList(context, matches)),
-                  for (var row = 0; row < 4; row++)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          for (final (digit, letters)
-                              in _keys.skip(row * 3).take(3))
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              child: GlassSurface(
-                                radius: 38,
-                                padding: EdgeInsets.zero,
-                                blur: 18,
-                                onTap: () => setState(() => _number += digit),
-                                onLongPress: digit == '0'
-                                    ? () => setState(() => _number += '+')
-                                    : null,
-                                child: SizedBox.square(
-                                  dimension: 76,
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(digit, style: text.headlineMedium),
-                                      if (letters.isNotEmpty)
-                                        Text(letters, style: text.labelSmall),
-                                    ],
+                  if (_keysOpen)
+                    for (var row = 0; row < 4; row++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (final (digit, letters)
+                                in _keys.skip(row * 3).take(3))
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                child: GlassSurface(
+                                  radius: 38,
+                                  padding: EdgeInsets.zero,
+                                  blur: 18,
+                                  onTap: () => setState(() => _number += digit),
+                                  onLongPress: digit == '0'
+                                      ? () => setState(() => _number += '+')
+                                      : null,
+                                  child: SizedBox.square(
+                                    dimension: 76,
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(digit, style: text.headlineMedium),
+                                        if (letters.isNotEmpty)
+                                          Text(letters, style: text.labelSmall),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const SizedBox(width: 100),
+                        SizedBox(
+                          width: 100,
+                          child: _number.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Save to contacts',
+                                  icon: const Icon(Icons.person_add_alt_1),
+                                  onPressed: () =>
+                                      widget.onSaveContact(_number),
+                                ),
+                        ),
                         SizedBox.square(
                           dimension: 76,
                           child: GlassSurface(
@@ -683,10 +744,29 @@ class _RecentsListState extends State<RecentsList> {
     return '${t.day}/${t.month}/${t.year}';
   }
 
+  /// Every missed call on its own row: the missed list is one list, not one
+  /// row per number.
+  List<RecentRow> _missedRows() {
+    final out = <RecentRow>[];
+    for (final r in widget.rows) {
+      for (final c in r.group.calls) {
+        if (!c.missed) continue;
+        out.add(
+          RecentRow(
+            group: RecentGroup([c]),
+            name: r.name,
+            subtitle: 'Missed call',
+            sim: r.sim,
+          ),
+        );
+      }
+    }
+    out.sort((a, b) => b.group.latest.time.compareTo(a.group.latest.time));
+    return out;
+  }
+
   Widget _materialList(BuildContext context) {
-    final rows = _missedOnly
-        ? widget.rows.where((r) => r.group.missed).toList()
-        : widget.rows;
+    final rows = _missedOnly ? _missedRows() : widget.rows;
     final error = Theme.of(context).colorScheme.error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
