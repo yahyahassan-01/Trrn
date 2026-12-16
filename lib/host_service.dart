@@ -988,7 +988,7 @@ class HostService extends ChangeNotifier {
             }) ??
             '';
         _log('Headset handover: ${second}s — $state');
-        if (state.startsWith('connected to')) return;
+        if (state.startsWith('a2dp connected')) return;
       } on PlatformException catch (e) {
         _log('Headset handover: ${second}s — ${e.message}');
       }
