@@ -742,6 +742,25 @@ class _AudioMethodCard extends StatelessWidget {
             trailing: const Icon(Icons.edit_outlined),
             onTap: host.btHandover ? () => _editHeadset(context) : null,
           ),
+          SwitchListTile(
+            title: const Text('Cycle Bluetooth around a call'),
+            subtitle: const Text(
+              'Turns Bluetooth off here, lets the other phone release the '
+              'headset, then turns it back on so the headset connects fresh. '
+              'Needs Shizuku running.',
+            ),
+            value: host.btCycleAroundCall,
+            onChanged: host.btHandover ? host.setBtCycleAroundCall : null,
+          ),
+          ListTile(
+            enabled: host.btHandover && host.btCycleAroundCall,
+            leading: const Icon(Icons.bluetooth_disabled),
+            title: const Text('Try it now'),
+            subtitle: const Text('Off for 3 seconds, then on again'),
+            onTap: host.btHandover && host.btCycleAroundCall
+                ? () => host.cycleSimBluetooth()
+                : null,
+          ),
           if (host.rootAvailable && host.audioMethod == 'root') ...[
             const Divider(height: 1),
             Padding(
