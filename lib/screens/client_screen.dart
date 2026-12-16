@@ -277,6 +277,7 @@ class _ClientScreenState extends State<ClientScreen>
                         ),
                       );
                     }
+                    if (v == 'bluetooth') _client.cycleSimBluetooth();
                     if (v == 'forget') _client.forget();
                     if (v == 'role') {
                       await _client.stopBackground();
@@ -289,6 +290,10 @@ class _ClientScreenState extends State<ClientScreen>
                     PopupMenuItem(
                       value: 'recordings',
                       child: Text('Call recordings'),
+                    ),
+                    PopupMenuItem(
+                      value: 'bluetooth',
+                      child: Text("Cycle the SIM phone's Bluetooth"),
                     ),
                     PopupMenuItem(value: 'forget', child: Text('Unpair')),
                     PopupMenuItem(
