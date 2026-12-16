@@ -196,6 +196,8 @@ class HostService extends ChangeNotifier {
       audioMethod = (saved == 'root' || saved == 'board' || saved == 'shizuku')
           ? saved!
           : (rootAvailable ? 'root' : 'board');
+      btHandover = prefs.getBool('bt_handover') ?? false;
+      btHeadsetName = prefs.getString('bt_headset') ?? 'Choice';
       _audioSub = _audioFrames.receiveBroadcastStream().listen(_onAudioFrame);
       await _startBle();
       _wireBoard();
@@ -476,6 +478,12 @@ class HostService extends ChangeNotifier {
     String method;
     Map<String, Object?> args = {};
     switch (type) {
+      case TrrnProtocol.btReleased:
+        _log(
+          'Headset handover: other phone released it (${msg['detail'] ?? ''})',
+        );
+        unawaited(_pullHeadsetIn());
+        return;
       case TrrnProtocol.answer:
         method = 'answer';
         _relayed = true;
@@ -704,8 +712,14 @@ class HostService extends ChangeNotifier {
     }
     if (_localCall) return;
     final out = next ?? {'state': 'idle', 'number': '', 'subId': subId};
-    if (out['state'] == 'ringing') _bleNotify('1|${out['number'] ?? ''}');
-    if (out['state'] == 'idle') _bleNotify('3|');
+    if (out['state'] == 'ringing') {
+      _bleNotify('1|${out['number'] ?? ''}');
+      if (btHandover) _handoverToThisPhone();
+    }
+    if (out['state'] == 'idle') {
+      _bleNotify('3|');
+      _handoverEnded();
+    }
     _log('Call: ${out['state']} ${out['number']}');
     _broadcastCall(out);
     _syncAudio();
@@ -886,6 +900,83 @@ class HostService extends ChangeNotifier {
     _broadcastToClients(
       TrrnProtocol.encode(TrrnProtocol.status, {'battery': await _battery()}),
     );
+  }
+
+  // MARK: headset handover
+
+  /// Pull the Bluetooth headset onto this phone when a call comes in.
+  bool btHandover = false;
+
+  /// Part of the headset's Bluetooth name, e.g. "Choice".
+  String btHeadsetName = 'Choice';
+
+  Timer? _handoverTimer;
+
+  Future<void> setBtHandover(bool on) async {
+    btHandover = on;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('bt_handover', on);
+    _log('Headset handover: ${on ? 'on' : 'off'}');
+    notifyListeners();
+  }
+
+  Future<void> setBtHeadsetName(String name) async {
+    btHeadsetName = name.trim().isEmpty ? 'Choice' : name.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('bt_headset', btHeadsetName);
+    _log('Headset handover: looking for "$btHeadsetName"');
+    notifyListeners();
+  }
+
+  /// Asks the carried phone to let go of the headset, then pulls it in here.
+  void _handoverToThisPhone() {
+    if (!Platform.isAndroid) return;
+    _log(
+      'Headset handover: asking the other phone to release "$btHeadsetName"',
+    );
+    for (final ws in _clients.toList()) {
+      ws.add(
+        TrrnProtocol.encode(TrrnProtocol.btRelease, {'name': btHeadsetName}),
+      );
+    }
+    _handoverTimer?.cancel();
+    _handoverTimer = Timer(const Duration(seconds: 4), () {
+      _log('Headset handover: no answer from the other phone, pulling it in');
+      _pullHeadsetIn();
+    });
+  }
+
+  /// Connects the headset to this phone and reports what the phone says.
+  Future<void> _pullHeadsetIn() async {
+    _handoverTimer?.cancel();
+    try {
+      final res = await _methods.invokeMapMethod<String, Object?>(
+        'headsetConnect',
+        {'name': btHeadsetName},
+      );
+      _log(
+        'Headset handover: connect ${res?['ok'] == true ? 'sent' : 'failed'}'
+        ' (${res?['detail'] ?? ''})',
+      );
+    } on PlatformException catch (e) {
+      _log('Headset handover: ${e.message}');
+    }
+    await Future<void>.delayed(const Duration(seconds: 3));
+    try {
+      final state = await _methods.invokeMethod<String>('headsetInfo', {
+        'name': btHeadsetName,
+      });
+      _log('Headset handover: SIM phone says $state');
+    } on PlatformException catch (e) {
+      _log('Headset handover: ${e.message}');
+    }
+  }
+
+  void _handoverEnded() {
+    _handoverTimer?.cancel();
+    if (btHandover) {
+      _log('Headset handover: call ended, the other phone takes it back');
+    }
   }
 
   // MARK: call audio
