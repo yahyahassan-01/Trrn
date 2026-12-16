@@ -293,11 +293,28 @@ class CallAudioBridge(private val context: Context, messenger: BinaryMessenger) 
         }
     }
 
-    /** Runs the Telecom companion command, the one that has to succeed. */
+    /**
+     * Runs the Telecom companion command, the one that has to succeed.
+     *
+     * Exit 0 alone is not proof: an Android build that does not know the
+     * subcommand still exits 0 and prints "No shell command implementation.".
+     * A real registration prints nothing, so silence is the success signal,
+     * and anything else is retried through the older /system/bin/telecom.
+     */
     private fun registerCompanion(method: String, telecom: String, done: (Boolean) -> Unit) {
         shellFor(method, telecom) { code, output ->
-            logLine("Call control: telecom exit $code${detail(output)}")
-            done(code == 0)
+            val text = output.trim()
+            if (code == 0 && text.isEmpty()) {
+                logLine("Call control: telecom exit 0 — registered")
+                return@shellFor done(true)
+            }
+            logLine("Call control: telecom exit $code — ${text.ifEmpty { "no output" }}")
+            val legacy = "telecom add-or-remove-call-companion-app ${context.packageName} 1"
+            shellFor(method, legacy) { lcode, loutput ->
+                val ltext = loutput.trim()
+                logLine("Call control: legacy telecom exit $lcode — ${ltext.ifEmpty { "no output" }}")
+                done(lcode == 0 && ltext.isEmpty())
+            }
         }
     }
 
