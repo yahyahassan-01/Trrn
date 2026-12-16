@@ -897,14 +897,12 @@ class _CallToggle extends StatelessWidget {
     required this.label,
     required this.active,
     required this.onTap,
-    this.activeColor,
   });
 
   final IconData icon;
   final String label;
   final bool active;
   final VoidCallback onTap;
-  final Color? activeColor;
 
   @override
   Widget build(BuildContext context) {
@@ -915,7 +913,7 @@ class _CallToggle extends StatelessWidget {
       children: [
         GlassSurface(
           radius: 30,
-          tint: active ? (activeColor ?? scheme.primary) : null,
+          tint: active ? scheme.primary : null,
           padding: EdgeInsets.zero,
           blur: 18,
           onTap: onTap,
