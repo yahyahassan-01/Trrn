@@ -478,6 +478,8 @@ class TrrnApplication : Application() {
                 Manifest.permission.RECORD_AUDIO,
                 Manifest.permission.READ_CONTACTS,
             )
+            // Needed to hand the Bluetooth headset to the SIM phone for a call.
+            if (Build.VERSION.SDK_INT >= 31) list.add(Manifest.permission.BLUETOOTH_CONNECT)
             if (Build.VERSION.SDK_INT >= 33) list.add(Manifest.permission.POST_NOTIFICATIONS)
             return list.toTypedArray()
         }
