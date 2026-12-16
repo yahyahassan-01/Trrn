@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import java.lang.reflect.InvocationTargetException
 
 /**
  * Hands a paired Bluetooth headset between the two phones.
@@ -78,10 +79,10 @@ class HeadsetLink(private val context: Context) {
     }
 
     fun connect(name: String, done: (Boolean, String) -> Unit) =
-        withHeadset(name, done) { headset, device -> call(headset, "connect", device) }
+        withHeadset(name, done, "connect") { headset, device -> call(headset, "connect", device) }
 
     fun disconnect(name: String, done: (Boolean, String) -> Unit) =
-        withHeadset(name, done) { headset, device -> call(headset, "disconnect", device) }
+        withHeadset(name, done, "disconnect") { headset, device -> call(headset, "disconnect", device) }
 
     /**
      * connect/disconnect on BluetoothHeadset are @SystemApi, so they are not in
@@ -91,14 +92,30 @@ class HeadsetLink(private val context: Context) {
      */
     private fun call(headset: BluetoothHeadset, method: String, device: BluetoothDevice): Boolean = try {
         val target = headset.javaClass.getMethod(method, BluetoothDevice::class.java)
-        target.invoke(headset, device) as? Boolean ?: false
+        val result = try {
+            target.invoke(headset, device)
+        } catch (e: InvocationTargetException) {
+            val cause = e.cause
+            throw IllegalStateException(
+                "$method was refused: ${cause?.message ?: cause ?: e}",
+            )
+        }
+        result as? Boolean ?: false
     } catch (e: NoSuchMethodException) {
         throw IllegalStateException("this phone hides BluetoothHeadset.$method")
+    }
+
+    /** What the reflective call actually answered, for the log on the other phone. */
+    private fun outcome(method: String, ok: Boolean, name: String): String = if (ok) {
+        "$method returned true (asked $name)"
+    } else {
+        "$method returned false, the phone did not accept the request ($name)"
     }
 
     private fun withHeadset(
         name: String,
         done: (Boolean, String) -> Unit,
+        method: String,
         action: (BluetoothHeadset, BluetoothDevice) -> Boolean,
     ) {
         problem()?.let { return done(false, it) }
@@ -115,7 +132,7 @@ class HeadsetLink(private val context: Context) {
                 Log.w(TAG, "headset action refused: $e")
                 return done(false, "${e.message ?: e}")
             }
-            return done(ok, "asked ${device.name}")
+            return done(ok, outcome(method, ok, device.name))
         }
         val bluetooth = adapter ?: return done(false, "no Bluetooth adapter")
         bluetooth.getProfileProxy(
@@ -131,7 +148,7 @@ class HeadsetLink(private val context: Context) {
                         Log.w(TAG, "headset action refused: $e")
                         return done(false, "${e.message ?: e}")
                     }
-                    done(ok, "asked ${device.name}")
+                    done(ok, outcome(method, ok, device.name))
                 }
 
                 override fun onServiceDisconnected(profile: Int) {
