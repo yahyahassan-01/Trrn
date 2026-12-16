@@ -197,6 +197,7 @@ class HostService extends ChangeNotifier {
           ? saved!
           : (rootAvailable ? 'root' : 'board');
       btHandover = prefs.getBool('bt_handover') ?? false;
+      btCycleAroundCall = prefs.getBool('bt_cycle') ?? false;
       btHeadsetName = prefs.getString('bt_headset') ?? 'Choice';
       _audioSub = _audioFrames.receiveBroadcastStream().listen(_onAudioFrame);
       await _startBle();
@@ -486,6 +487,12 @@ class HostService extends ChangeNotifier {
     String method;
     Map<String, Object?> args = {};
     switch (type) {
+      case TrrnProtocol.btToggle:
+        await setSimBluetooth(msg['on'] == true);
+        return;
+      case TrrnProtocol.btCycle:
+        unawaited(cycleSimBluetooth());
+        return;
       case TrrnProtocol.btReleased:
         _log(
           'Headset handover: other phone released it (${msg['detail'] ?? ''})',
@@ -507,7 +514,7 @@ class HostService extends ChangeNotifier {
         _dialed = '${msg['number'] ?? ''}';
         _relayed = true;
         // The call is about to ring out, so move the headset here first.
-        if (btHandover) _handoverToThisPhone();
+        if (btHandover) unawaited(_handoverToThisPhone());
       case TrrnProtocol.ussd:
         await _runUssd(ws, msg);
         return;
@@ -725,7 +732,7 @@ class HostService extends ChangeNotifier {
     final out = next ?? {'state': 'idle', 'number': '', 'subId': subId};
     if (out['state'] == 'ringing') {
       _bleNotify('1|${out['number'] ?? ''}');
-      if (btHandover) _handoverToThisPhone();
+      if (btHandover) unawaited(_handoverToThisPhone());
     }
     if (out['state'] == 'idle') {
       _bleNotify('3|');
@@ -935,6 +942,55 @@ class HostService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Turn this phone's Bluetooth off and on around a handover: a headset that
+  /// is bonded here comes back on a fresh connect, not on a plain call.
+  bool btCycleAroundCall = false;
+
+  Future<void> setBtCycleAroundCall(bool on) async {
+    btCycleAroundCall = on;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('bt_cycle', on);
+    _log('Headset handover: cycling Bluetooth ${on ? 'on' : 'off'}');
+    notifyListeners();
+  }
+
+  /// Runs `svc bluetooth` here through Shizuku and says what it answered.
+  Future<bool> setSimBluetooth(bool on) async {
+    if (!Platform.isAndroid) return false;
+    final what = on ? 'on' : 'off';
+    try {
+      final res = await _audio.invokeMapMethod<String, Object?>('bluetooth', {
+        'on': on,
+      });
+      final code = (res?['code'] as num?)?.toInt() ?? -1;
+      final out = '${res?['out'] ?? ''}'.trim();
+      if (code == 0) {
+        _log('Bluetooth: $what (svc exit 0)');
+        return true;
+      }
+      _log(
+        'Bluetooth: $what failed (exit $code${out.isEmpty ? '' : ': $out'})',
+      );
+    } on MissingPluginException {
+      _log('Bluetooth: $what failed (this build cannot run shell commands)');
+    } on PlatformException catch (e) {
+      _log('Bluetooth: $what failed (${e.message})');
+    }
+    return false;
+  }
+
+  /// Off, wait, on, with a line for each step so one screenshot shows it all.
+  Future<void> cycleSimBluetooth({int waitSeconds = 3}) async {
+    if (audioMethod == 'board') {
+      _log('Bluetooth: not cycling, the ESP32 board is the audio method');
+      return;
+    }
+    _log('Bluetooth: cycling off for ${waitSeconds}s');
+    await setSimBluetooth(false);
+    await Future<void>.delayed(Duration(seconds: waitSeconds));
+    await setSimBluetooth(true);
+  }
+
   Future<void> setBtHeadsetName(String name) async {
     btHeadsetName = name.trim().isEmpty ? 'Choice' : name.trim();
     final prefs = await SharedPreferences.getInstance();
@@ -944,11 +1000,15 @@ class HostService extends ChangeNotifier {
   }
 
   /// Asks the carried phone to let go of the headset, then pulls it in here.
-  void _handoverToThisPhone() {
+  Future<void> _handoverToThisPhone() async {
     if (!Platform.isAndroid) return;
     _log(
       'Headset handover: asking the other phone to release "$btHeadsetName"',
     );
+    if (btCycleAroundCall) {
+      await setSimBluetooth(false);
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
     _pendingBtRelease = btHeadsetName;
     for (final ws in _clients.toList()) {
       ws.add(
@@ -958,13 +1018,17 @@ class HostService extends ChangeNotifier {
     _handoverTimer?.cancel();
     _handoverTimer = Timer(const Duration(seconds: 8), () {
       _log('Headset handover: no answer from the other phone, pulling it in');
-      _pullHeadsetIn();
+      unawaited(_pullHeadsetIn());
     });
   }
 
   /// Connects the headset to this phone and reports what the phone says.
   Future<void> _pullHeadsetIn() async {
     _handoverTimer?.cancel();
+    if (btCycleAroundCall) {
+      await setSimBluetooth(true);
+      await Future<void>.delayed(const Duration(seconds: 3));
+    }
     try {
       final res = await _methods.invokeMapMethod<String, Object?>(
         'headsetConnect',
