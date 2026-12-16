@@ -51,6 +51,16 @@ class HeadsetLink(private val context: Context) {
         return bonded.firstOrNull { it.name?.contains(wanted, ignoreCase = true) == true }
     }
 
+    /** The names of the phones' paired devices, for the log. */
+    private fun bondedNames(): String {
+        val names = try {
+            adapter?.bondedDevices?.mapNotNull { it.name }
+        } catch (e: SecurityException) {
+            null
+        } ?: return "unknown"
+        return if (names.isEmpty()) "none" else names.joinToString(", ")
+    }
+
     /** "connected to ...", "not connected (...)" or the reason it cannot be used. */
     fun state(name: String): String {
         problem()?.let { return it }
@@ -92,7 +102,11 @@ class HeadsetLink(private val context: Context) {
         action: (BluetoothHeadset, BluetoothDevice) -> Boolean,
     ) {
         problem()?.let { return done(false, it) }
-        val device = device(name) ?: return done(false, "no paired device matching \"$name\"")
+        val device = device(name)
+            ?: return done(
+                false,
+                "no paired device matching \"$name\" (paired: ${bondedNames()})",
+            )
         val ready = proxy
         if (ready != null) {
             val ok = try {
