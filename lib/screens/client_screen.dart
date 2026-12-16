@@ -145,6 +145,12 @@ class _ClientScreenState extends State<ClientScreen>
     }
   }
 
+  /// Opens the conversation with a number, from a contact's Send message or
+  /// a keypad match.
+  Future<void> _message(String number) async {
+    await openChat(context, _client, address: number);
+  }
+
   /// Shows the network's answer to a USSD code run on the SIM phone.
   void _showUssdResult(String code, bool ok, String text) {
     if (!mounted) return;
@@ -355,17 +361,20 @@ class _ClientScreenState extends State<ClientScreen>
                     ),
                     _keypadTab => PhoneKeypad(
                       enabled: _client.state == LinkState.connected,
+                      contacts: _client.contacts.merged(),
                       redial: _client.recents.lastDialed,
                       redialName: switch (_client.recents.lastDialedCall) {
                         final c? => _client.nameForCall(c),
                         null => '',
                       },
                       onDial: _dial,
+                      onMessage: _message,
                     ),
                     _contactsTab => ContactsList(
                       contacts: _client.contacts.merged(),
                       enabled: _client.state == LinkState.connected,
                       onDial: _dial,
+                      onMessage: _message,
                     ),
                     _ => MessagesTab(client: _client),
                   },
