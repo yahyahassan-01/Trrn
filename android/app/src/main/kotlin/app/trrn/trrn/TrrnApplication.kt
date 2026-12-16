@@ -327,6 +327,7 @@ class TrrnApplication : Application() {
                         call.argument<String>("name") ?: ""
                     ) { ok, detail -> result.success(mapOf("ok" to ok, "detail" to detail)) }
                     "requestIgnoreBatteryOptimizations" -> result.success(requestIgnoreBatteryOptimizations())
+                    "batteryIgnored" -> result.success(batteryOptimizationsIgnored())
                     "startService" -> result.success(TrrnClientService.start(this))
                     "stopService" -> {
                         TrrnClientService.stop(this)
@@ -492,6 +493,12 @@ class TrrnApplication : Application() {
 
     /** Asks once to leave Trrn out of battery optimization, so it is not frozen in the background. */
     @SuppressLint("BatteryLife")
+    /** Whether Android is allowed to freeze Trrn, which cuts the link. */
+    private fun batteryOptimizationsIgnored(): Boolean {
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return power.isIgnoringBatteryOptimizations(packageName)
+    }
+
     private fun requestIgnoreBatteryOptimizations(): Boolean {
         val power = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (power.isIgnoringBatteryOptimizations(packageName)) return true
