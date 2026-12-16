@@ -118,6 +118,10 @@ class ClientService extends ChangeNotifier {
   List<Sim> sims = [];
   SimSettings simSettings = SimSettings();
 
+  /// The line every new call goes out on: a subscription id, or
+  /// [SimChoice.system] to let the SIM phone decide.
+  int callSim = SimChoice.system;
+
   /// The SIM the current call is on, or -1.
   int callSubId = -1;
 
@@ -251,6 +255,7 @@ class ClientService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _address = prefs.getString('client_address');
     _pin = prefs.getString('client_pin');
+    callSim = prefs.getInt('client_call_sim') ?? SimChoice.system;
     _hostId = prefs.getString('client_host_id');
     _hostLabel = prefs.getString('client_host_name');
     _syncBle();
@@ -1069,11 +1074,31 @@ class ClientService extends ChangeNotifier {
       sendUssd(number, subId: subId);
       return;
     }
+    // An explicit line from this phone, else the one picked in the keypad
+    // header, else whatever the SIM phone is set to.
+    final line = subId ?? (callSim > 0 ? callSim : null);
     _callOutgoing = true;
     callNumber = number.trim();
-    callSubId = subId ?? -1;
-    _send(TrrnProtocol.dial, {'number': callNumber, 'subId': ?subId});
+    callSubId = line ?? -1;
+    _send(TrrnProtocol.dial, {'number': callNumber, 'subId': ?line});
     _callKit.outgoing(callNumber, contacts.nameFor(callNumber));
+  }
+
+  /// Sets the line new calls go out on (a subscription id, or
+  /// [SimChoice.system]).
+  Future<void> setCallSim(int subId) async {
+    callSim = subId;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('client_call_sim', subId);
+    notifyListeners();
+  }
+
+  /// Saves a number into the SIM phone's own contacts app.
+  void saveContact(String name, String number) {
+    final n = number.trim();
+    if (n.isEmpty) return;
+    final label = name.trim().isEmpty ? n : name.trim();
+    _send(TrrnProtocol.saveContact, {'name': label, 'number': n});
   }
 
   /// Runs a USSD code (like *100#) on the SIM phone; the answer comes back
