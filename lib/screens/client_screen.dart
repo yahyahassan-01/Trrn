@@ -314,6 +314,20 @@ class _ClientScreenState extends State<ClientScreen>
                       ),
                     ],
                   ),
+                if (Platform.isAndroid && !_client.batteryIgnored)
+                  MaterialBanner(
+                    leading: const Icon(Icons.battery_alert_outlined),
+                    content: const Text(
+                      'Android is putting Trrn to sleep, which cuts the link to '
+                      'the SIM phone. Let Trrn run without battery limits.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: _client.allowBatteryExemption,
+                        child: const Text('Allow'),
+                      ),
+                    ],
+                  ),
                 if (_client.lastError != null &&
                     _client.state == LinkState.connected)
                   MaterialBanner(
