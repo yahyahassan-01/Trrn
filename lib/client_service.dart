@@ -476,7 +476,7 @@ class ClientService extends ChangeNotifier {
         socket.close();
         return;
       }
-      socket.pingInterval = const Duration(seconds: 10);
+      socket.pingInterval = const Duration(seconds: 30);
       final channel = IOWebSocketChannel(socket);
       _channel = channel;
       _sub = channel.stream.listen(
@@ -508,7 +508,15 @@ class ClientService extends ChangeNotifier {
     notifyListeners();
     if (_wantConnected && state != LinkState.wrongPin) {
       _retry?.cancel();
-      _retry = Timer(const Duration(seconds: 3), _connect);
+      // Back off: a phone that cannot see the SIM phone should not wake its
+      // radio every three seconds for hours.
+      final wait = switch (_failures) {
+        <= 1 => 3,
+        2 => 8,
+        3 => 15,
+        _ => 30,
+      };
+      _retry = Timer(Duration(seconds: wait), _connect);
       // The saved address may belong to the old Wi-Fi network: look for the
       // SIM phone where it is now.
       if (++_failures >= 2) _seekHost();
