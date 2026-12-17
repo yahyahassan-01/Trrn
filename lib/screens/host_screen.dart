@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../host_service.dart';
 import 'board_setup_screen.dart';
@@ -25,8 +24,8 @@ class _HostScreenState extends State<HostScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Keep the screen awake while the host screen is showing.
-    WakelockPlus.enable();
+    // No wake lock: the server keeps running in the foreground service, and
+    // holding the screen on here is a battery cost with nothing to show for it.
     _host.start().then((_) => _host.requestPermissions());
   }
 
@@ -38,7 +37,6 @@ class _HostScreenState extends State<HostScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    WakelockPlus.disable();
     super.dispose();
   }
 
