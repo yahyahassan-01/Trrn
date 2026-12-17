@@ -221,7 +221,9 @@ jobs:
 
   release:
     name: Publish Release
-    needs: [meta, firmware, android, ios]
+    # The iOS job waits for a macOS runner this fork does not have, so it stays
+    # queued; waiting on it here would keep the release from ever being made.
+    needs: [meta, firmware, android]
     if: needs.meta.outputs.tag != ''
     runs-on: ubuntu-latest
     steps:
@@ -237,12 +239,24 @@ jobs:
         run: |
           set -euo pipefail
           ls -lh dist/
-          NOTES="Trrn ${TAG}
+          NOTES="Trrn ${TAG}: a modified glass-UI build
+
+          Built from a modified fork of the upstream Trn project by UserJoo9
+          (https://github.com/UserJoo9/Trn), used and published under the
+          Apache-2.0 licence. The upstream LICENSE and NOTICE are kept.
+
+          What this fork changes: a liquid-glass Android UI, full English,
+          tapping a contact offers Call or Send message, live contact search on
+          the keypad, a call-line picker, saving a number to the SIM phone's own
+          contacts, missed calls listed together, and less background battery
+          use.
+
+          This fork publishes the Android build only; the iOS job needs a macOS
+          runner it does not have.
 
           | File | What it is |
           | --- | --- |
           | \`trrn-android-${TAG}.apk\` | Android app (SIM phone and carried phone) |
-          | \`trrn-ios-unsigned-${TAG}.ipa\` / \`trrn-ios-${TAG}.ipa\` | iOS app. Unsigned: install with AltStore, SideStore or Sideloadly |
           | \`trrn-bridge-merged-${TAG}.bin\` | ESP32 full flash image: \`esptool.py --chip esp32 write_flash 0x0 <file>\` |
           | \`trrn-bridge-${TAG}.bin\` | ESP32 app image for over-the-air updates |
 
@@ -252,7 +266,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* --title "Trrn $TAG" --notes "$NOTES" --generate-notes $PRERELEASE --target "$GITHUB_SHA"
+            gh release create "$TAG" dist/* --title "Trrn $TAG (modified glass build)" --notes "$NOTES" --generate-notes $PRERELEASE --target "$GITHUB_SHA"
           fi
           # The old rolling "latest" build is replaced by tagged releases.
           gh release delete latest --cleanup-tag --yes 2>/dev/null || true
