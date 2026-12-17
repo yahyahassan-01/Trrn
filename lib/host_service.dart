@@ -33,14 +33,38 @@ class HostService extends ChangeNotifier {
   /// with its Wi-Fi link suspended by iOS).
   bool bleLinked = false;
 
+  /// Whether the wake beacon is running, and the kind of phone that paired
+  /// last ('iPhone' or 'Android').
+  bool _bleStarted = false;
+  String _pairedDevice = '';
+
+  /// Whether the ESP32 bridge is polling; it only runs when it carries the
+  /// call audio.
+  bool _boardStarted = false;
+
   /// Bluetooth LE wake channel: wakes the iPhone when Trrn there is in the
   /// background (BleBeacon.kt / BleLink in AppDelegate.swift).
   Future<void> _startBle() async {
+    if (_bleStarted) return;
     try {
       final ok = await _ble.invokeMethod<bool>('start', {'pin': pin}) ?? false;
+      _bleStarted = ok;
       _log(ok ? 'Bluetooth: on' : 'Bluetooth: off or needs permission');
     } on PlatformException catch (e) {
       _log('Bluetooth: ${e.message}');
+    }
+  }
+
+  /// Stops the beacon. Advertising for an iPhone that is not there keeps the
+  /// Bluetooth radio busy for nothing, so it runs only while it can help.
+  Future<void> _stopBle() async {
+    if (!_bleStarted) return;
+    _bleStarted = false;
+    bleLinked = false;
+    try {
+      await _ble.invokeMethod<void>('stop');
+    } on PlatformException {
+      // Already stopped.
     }
   }
 
@@ -199,10 +223,23 @@ class HostService extends ChangeNotifier {
       btHandover = prefs.getBool('bt_handover') ?? false;
       btCycleAroundCall = prefs.getBool('bt_cycle') ?? false;
       btHeadsetName = prefs.getString('bt_headset') ?? 'Choice';
+      _pairedDevice = prefs.getString('paired_device') ?? '';
       _audioSub = _audioFrames.receiveBroadcastStream().listen(_onAudioFrame);
-      await _startBle();
+      // The beacon only helps a carried iPhone, which is the one platform that
+      // needs waking over Bluetooth. For an Android carried phone it would
+      // advertise forever for nothing.
+      if (_pairedDevice == 'Android') {
+        _log('Bluetooth: skipped, the carried phone is Android');
+      } else {
+        await _startBle();
+      }
       _wireBoard();
-      await board.start();
+      // The bridge polls the USB port and the network every two seconds, so it
+      // only runs while it carries the audio.
+      if (audioMethod == 'board') {
+        _boardStarted = true;
+        await board.start();
+      }
 
       _server = await HttpServer.bind(
         InternetAddress.anyIPv4,
@@ -216,13 +253,15 @@ class HostService extends ChangeNotifier {
 
       addresses = await _localAddresses();
       // Wi-Fi changes (another network, a new address from the router): say
-      // so on the new network, and tell the iPhone over Bluetooth.
+      // so on the new network, and tell the iPhone over Bluetooth. A slow
+      // check is enough, and every check wakes the radio.
       _netTimer = Timer.periodic(
-        const Duration(seconds: 5),
+        const Duration(seconds: 30),
         (_) => _checkNetwork(),
       );
+      // The other phone shows this battery figure; a slow push is plenty.
       _statusTimer = Timer.periodic(
-        const Duration(minutes: 1),
+        const Duration(minutes: 5),
         (_) => _sendStatus(),
       );
       running = true;
@@ -315,6 +354,9 @@ class HostService extends ChangeNotifier {
     pairedDevices = [];
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('paired_devices');
+    await prefs.remove('paired_device');
+    _pairedDevice = '';
+    await _stopBle();
     _log('Unpaired');
     await resetPin();
   }
@@ -399,7 +441,7 @@ class HostService extends ChangeNotifier {
       return;
     }
     final ws = await WebSocketTransformer.upgrade(request);
-    ws.pingInterval = const Duration(seconds: 10);
+    ws.pingInterval = const Duration(seconds: 30);
     var authed = false;
     // A client that does not say hello with the right PIN within 10s is dropped.
     final authTimer = Timer(const Duration(seconds: 10), () {
@@ -434,6 +476,18 @@ class HostService extends ChangeNotifier {
             _clients.add(ws);
             _clientNames[ws] = '${msg['device'] ?? 'جهاز'}';
             _rememberPaired(_clientNames[ws]!);
+            // Start the wake beacon only for an iPhone; stop it for Android.
+            final device = '${msg['device'] ?? ''}';
+            if (device != _pairedDevice) {
+              _pairedDevice = device;
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setString('paired_device', device);
+            }
+            if (device == 'iPhone') {
+              await _startBle();
+            } else {
+              await _stopBle();
+            }
             ws.add(
               TrrnProtocol.encode(TrrnProtocol.welcome, {
                 'host': deviceName,
@@ -1178,6 +1232,17 @@ class HostService extends ChangeNotifier {
     }
     await _stopAudio();
     await refreshAudioStatus();
+    // The ESP32 bridge polls the USB port and the network every two seconds,
+    // so it only runs while it carries the audio.
+    if (method == 'board') {
+      if (!_boardStarted) {
+        _boardStarted = true;
+        await board.start();
+      }
+    } else if (_boardStarted) {
+      _boardStarted = false;
+      board.stop();
+    }
     _syncAudio();
   }
 
